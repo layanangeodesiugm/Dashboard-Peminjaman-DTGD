@@ -61,10 +61,43 @@
     .drag-item { position: absolute; cursor: move; border: 2px dashed rgba(37,99,235,0.5); padding: 4px; display: none; }
     .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(0,0,0,0.2); border-radius: 50%; border-top-color: currentColor; animation: spin 1s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Rekapitulasi */
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .tile { background: white; border: 1px solid var(--border-color); border-radius: 12px; padding: 14px 16px; text-align: left; cursor: pointer; color: var(--text-main); }
+    .tile:hover { border-color: #94a3b8; }
+    .tile.active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+    .tile-label { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+    .tile-value { font-size: 28px; font-weight: 700; margin: 4px 0; }
+    .tile-sub { font-size: 12px; color: var(--text-muted); }
+    .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 24px; }
+    .panel { background: white; border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; }
+    .panel-head { padding: 14px 16px; border-bottom: 1px solid var(--border-color); }
+    .panel-head h2 { font-size: 15px; }
+    .panel-head p { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .panel-list { max-height: 320px; overflow-y: auto; }
+    .panel-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border-color); font-size: 13px; }
+    .panel-row:last-child { border-bottom: none; }
+    .panel-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+    .panel-side { text-align: right; flex-shrink: 0; }
+    .panel-side .btn { padding: 5px 10px; font-size: 12px; margin-top: 6px; }
+    .muted { font-size: 12px; color: var(--text-muted); }
+    .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .empty { padding: 28px 16px; text-align: center; font-size: 13px; color: var(--text-muted); }
+    .badge.catatan { background: #e2e8f0; color: #334155; }
+    .table-wrapper { overflow-x: auto; }
+    .table-wrapper table { min-width: 860px; }
+    .row-actions { display: flex; gap: 6px; }
+    .row-actions .btn { padding: 6px 10px; font-size: 12px; flex: 1; }
+    tr.busy { opacity: 0.55; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    body.unsynced .needs-sync { opacity: 0.45; cursor: progress; }
+    .toast.info { border-left-color: var(--primary); }
   </style>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
-  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <!-- pdf.js dan pdf-lib dimuat hanya saat workspace PDF dibuka (lihat loadPdfLibs) -->
+  <link rel="preconnect" href="https://script.google.com">
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 </head>
 <body>
 
@@ -72,6 +105,20 @@
     <div class="header-bar">
       <h1>Dashboard Peminjaman Fasilitas</h1>
     </div>
+
+    <section aria-label="Rekapitulasi peminjaman">
+      <div class="tiles" id="tiles"></div>
+      <div class="panels">
+        <div class="panel">
+          <div class="panel-head"><h2>Sedang Berjalan</h2><p id="runningInfo">Memuat data...</p></div>
+          <div class="panel-list" id="runningList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Butuh Approval</h2><p id="waitingInfo">Memuat data...</p></div>
+          <div class="panel-list" id="waitingList"></div>
+        </div>
+      </div>
+    </section>
 
     <div class="controls">
       <div class="input-group" style="flex: 2;">
@@ -82,9 +129,13 @@
         <label>Filter Status</label>
         <select id="statusFilter" onchange="filterData()">
           <option value="ALL">Semua Status</option>
-          <option value="Menunggu">Menunggu</option>
-          <option value="Disetujui">Disetujui</option>
-          <option value="Ditolak">Ditolak</option>
+          <option value="menunggu">Butuh Approval (Menunggu)</option>
+          <option value="berjalan">Sedang Berjalan</option>
+          <option value="akan">Akan Datang</option>
+          <option value="selesai">Selesai</option>
+          <option value="setuju">Semua yang Disetujui</option>
+          <option value="ditolak">Ditolak</option>
+          <option value="catatan">Status Catatan Khusus</option>
         </select>
       </div>
       <div class="action-group">
@@ -221,206 +272,399 @@
     let filteredDataGlobal = [];
     let currentPage = 1;
     const ITEMS_PER_PAGE = 15;
-    let activeEmailRow = null;
-    const state = { activeRow: null, pdfBuffer: null, pdfjsDoc: null, currentPdfPage: 1, fileName: 'Dokumen.pdf', searchTimeout: null };
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+    const CACHE_KEY = 'dtgd-peminjaman-v1';       // sessionStorage: terhapus saat tab ditutup
+    const AUTO_SYNC_MS = 5 * 60 * 1000;
+    const state = {
+      activeItem: null, emailItem: null, pdfBuffer: null, pdfjsDoc: null, currentPdfPage: 1, fileName: 'Dokumen.pdf', searchTimeout: null,
+      rawText: '', synced: false, lastSync: 0, syncSeq: 0, jobs: 0, jobVersion: 0, pdfToken: 0, renderTask: null, signatures: new Map()
+    };
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
-    window.onload = loadData;
+    // ---------- KOMUNIKASI SERVER ----------
+    async function api(payload) {
+      const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(payload) });
+      const json = await res.json();
+      if (json.status !== 'success') throw new Error(json.message || 'Permintaan ditolak server');
+      return json;
+    }
 
-    async function loadData() {
-      const btn = document.getElementById('btnRefresh');
-      btn.innerHTML = `<span class="spinner"></span> Memuat...`; btn.disabled = true;
+    function setSynced(value) {
+      state.synced = value;
+      document.body.classList.toggle('unsynced', !value);
+    }
+
+    // Aksi memakai nomor baris Sheet, sehingga dikunci sampai data terbaru diterima.
+    function ensureSynced() {
+      if (!state.synced) showToast("Data sedang disinkronkan. Coba lagi beberapa detik lagi.", "info");
+      return state.synced;
+    }
+
+    // Mencari ulang baris permohonan bila nomor baris bergeser setelah sinkronisasi.
+    function resolveItem(item) {
+      const same = allDataGlobal.find(d => d.rowIndex === item.rowIndex);
+      if (same && same._key === item._key) return same;
+      const matches = allDataGlobal.filter(d => d._key === item._key);
+      return matches.length === 1 ? matches[0] : null;
+    }
+
+    async function loadData(silent = false) {
+      if (state.jobs > 0) {
+        if (!silent) showToast("Data akan disegarkan setelah proses berjalan selesai.", "info");
+        return;
+      }
+      const seq = ++state.syncSeq, version = state.jobVersion;
+      const btn = $('btnRefresh');
+      btn.innerHTML = `<span class="spinner"></span> Memperbarui...`; btn.disabled = true;
       try {
         const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'getPeminjamanData' }) });
-        const json = await res.json();
-        if (json.status === 'success') {
-          allDataGlobal = json.data;
-          filterData();
-          document.getElementById('lastUpdated').innerText = new Date().toLocaleDateString('id-ID', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
-        } else throw new Error(json.message);
+        const text = await res.text();
+        if (seq !== state.syncSeq || version !== state.jobVersion) return;   // hasil sudah usang
+        if (text !== state.rawText) {
+          const json = JSON.parse(text);
+          if (json.status !== 'success') throw new Error(json.message);
+          const known = state.lastSync ? new Set(allDataGlobal.map(d => d._key)) : null;
+          applyData(json.data);
+          state.rawText = text;
+          try { sessionStorage.setItem(CACHE_KEY, text); } catch (e) {}
+          const fresh = known ? allDataGlobal.filter(d => !known.has(d._key)).length : 0;
+          if (fresh) showToast(`${fresh} permohonan baru masuk.`, "info");
+        }
+        state.lastSync = Date.now();
+        setSynced(true);
+        $('lastUpdated').innerText = new Date().toLocaleDateString('id-ID', { weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
       } catch (err) {
-        showToast("Gagal memuat data: " + err.message, "error");
+        if (seq === state.syncSeq) {
+          showToast("Gagal memuat data: " + err.message, "error");
+          if (!allDataGlobal.length) $('tableBody').innerHTML = '<tr><td colspan="7" class="empty">Data gagal dimuat. Klik "Segarkan Data".</td></tr>';
+        }
       } finally {
-        btn.innerHTML = `Segarkan Data`; btn.disabled = false;
+        if (seq === state.syncSeq) { btn.innerHTML = 'Segarkan Data'; btn.disabled = false; }
       }
     }
 
-    function debounceSearch() { clearTimeout(state.searchTimeout); state.searchTimeout = setTimeout(filterData, 300); }
+    // Menjalankan aksi di latar belakang sehingga admin dapat langsung menangani permohonan lain.
+    async function runJob(label, item, task, onSuccess, retry) {
+      state.jobs++; state.jobVersion++;
+      item._busy = true;
+      displayCurrentPage(); renderRekap();
+      const progress = showToast(label, "info", { sticky: true, spinner: true });
+      try {
+        const json = await task();
+        onSuccess();
+        showToast(json.message || "Berhasil diproses", "success");
+      } catch (err) {
+        showToast(`${label} gagal: ${err.message}`, "error", { sticky: true, retry });
+      } finally {
+        progress.remove();
+        state.jobs--;
+        delete item._busy;
+        prepareItem(item);
+        state.rawText = '';
+        filterData(true); renderRekap();
+        if (state.jobs === 0) loadData(true);
+      }
+    }
 
-    function filterData() {
-      const query = document.getElementById('searchBox').value.toLowerCase();
-      const status = document.getElementById('statusFilter').value;
-      filteredDataGlobal = allDataGlobal.filter(item => {
-        const matchStatus = status === 'ALL' || (item.statusOption && item.statusOption.includes(status));
-        const matchSearch = Object.values(item).some(val => String(val).toLowerCase().includes(query));
-        return matchStatus && matchSearch;
+    window.addEventListener('beforeunload', e => { if (state.jobs > 0) { e.preventDefault(); e.returnValue = ''; } });
+    function autoSync() {
+      if (!document.hidden && state.jobs === 0 && Date.now() - state.lastSync > AUTO_SYNC_MS) loadData(true);
+    }
+    document.addEventListener('visibilitychange', autoSync);
+    setInterval(autoSync, 60 * 1000);
+
+    window.onload = () => {
+      setSynced(false);
+      try {
+        const cached = sessionStorage.getItem(CACHE_KEY);
+        if (cached) applyData(JSON.parse(cached).data);
+      } catch (e) {}
+      loadData(true);
+    };
+
+    // ---------- KLASIFIKASI DATA ----------
+    const MONTHS = { jan:0, feb:1, mar:2, apr:3, may:4, mei:4, jun:5, jul:6, aug:7, agu:7, sep:8, oct:9, okt:9, nov:10, dec:11, des:11 };
+    function parseDate(text) {
+      const m = String(text || '').match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})/);
+      return m && MONTHS[m[2].toLowerCase()] !== undefined ? new Date(+m[3], MONTHS[m[2].toLowerCase()], +m[1]) : null;
+    }
+    function today() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+    const dayDiff = (a, b) => Math.round((a - b) / 86400000);
+
+    // _group: menunggu | setuju | ditolak | catatan ; _phase (khusus setuju): akan | berjalan | selesai
+    function prepareItem(item) {
+      const status = String(item.statusOption || '').trim().toLowerCase();
+      const decision = String(item.keputusan || '').trim().toLowerCase();
+      item._start = parseDate(item.tglMulai);
+      item._end = parseDate(item.tglSelesai) || item._start;
+      if (/tidak|tolak/.test(status)) item._group = 'ditolak';
+      else if (/setuju|^done$|^yes$|^selesai$/.test(status)) item._group = /^(di)?tolak/.test(decision) ? 'ditolak' : 'setuju';
+      else if (!status || status.includes('menunggu')) item._group = 'menunggu';
+      else item._group = 'catatan';
+      item._phase = '';
+      if (item._group === 'setuju' && item._start) {
+        const now = today();
+        item._phase = item._start > now ? 'akan' : item._end >= now ? 'berjalan' : 'selesai';
+      }
+      item._key = [item.nama, item.nip, item.tglMulai, item.tglSelesai, item.detailFasilitas].join('|');
+      item._search = [item.nama, item.nip, item.noHp, item.email, item.jenisFasilitas, item.detailFasilitas, item.tglMulai, item.tglSelesai, item.statusOption, item.keputusan].join(' ').toLowerCase();
+    }
+
+    function applyData(data) {
+      allDataGlobal = data;
+      allDataGlobal.forEach(prepareItem);
+      filterData(true);
+      renderRekap();
+    }
+
+    // ---------- REKAPITULASI ----------
+    const facilityOf = item => item.detailFasilitas && item.detailFasilitas !== '-' ? item.detailFasilitas : item.jenisFasilitas;
+
+    function renderRekap() {
+      const now = today();
+      const count = { menunggu: 0, setuju: 0, ditolak: 0, catatan: 0, akan: 0, berjalan: 0, selesai: 0 };
+      const running = [], waiting = [];
+      allDataGlobal.forEach(d => {
+        count[d._group]++;
+        if (d._phase) count[d._phase]++;
+        if (d._phase === 'berjalan') running.push(d);
+        if (d._group === 'menunggu') waiting.push(d);
       });
-      currentPage = 1;
+      const isPast = d => d._end && d._end < now;
+      const late = waiting.filter(isPast).length;
+      const endToday = running.filter(d => dayDiff(d._end, now) === 0).length;
+      const active = $('statusFilter').value;
+
+      $('tiles').innerHTML = [
+        ['berjalan', 'Sedang berjalan', endToday ? `${endToday} berakhir hari ini` : 'Disetujui, dalam masa pinjam'],
+        ['menunggu', 'Butuh approval', `${waiting.length - late} jadwal aktif, ${late} jadwal lewat`],
+        ['akan', 'Akan datang', 'Disetujui, belum mulai'],
+        ['catatan', 'Catatan khusus', 'Status berisi catatan admin'],
+        ['selesai', 'Selesai', 'Masa pinjam berakhir'],
+        ['ditolak', 'Ditolak', `Dari total ${allDataGlobal.length} permohonan`]
+      ].map(([key, label, sub]) => `
+        <button class="tile ${active === key ? 'active' : ''}" aria-pressed="${active === key}" onclick="setFilter('${key}')">
+          <div class="tile-label">${label}</div><div class="tile-value">${count[key]}</div><div class="tile-sub">${sub}</div>
+        </button>`).join('');
+
+      running.sort((a, b) => a._end - b._end);
+      $('runningInfo').innerText = running.length ? 'Diurutkan dari yang paling cepat berakhir.' : 'Per hari ini.';
+      $('runningList').innerHTML = running.map(d => {
+        const left = dayDiff(d._end, now);
+        return panelRow(d, left === 0 ? 'Berakhir hari ini' : `Sisa ${left} hari`, '');
+      }).join('') || '<div class="empty">Tidak ada peminjaman yang sedang berjalan.</div>';
+
+      // Jadwal yang masih dapat dilayani tampil lebih dahulu, kemudian jadwal lewat dari yang terbaru.
+      waiting.sort((a, b) => isPast(a) - isPast(b) || (isPast(a) ? b._end - a._end : a._start - b._start));
+      const unreviewed = waiting.filter(d => !d.keputusan).length;
+      const revision = waiting.filter(d => /revisi/i.test(d.keputusan)).length;
+      $('waitingInfo').innerText = `${unreviewed} belum ada keputusan, ${revision} menunggu revisi, ${waiting.length - unreviewed - revision} dengan keputusan lain.`;
+      $('waitingList').innerHTML = waiting.map(d => {
+        const start = d._start ? dayDiff(d._start, now) : null;
+        const label = isPast(d) ? `Lewat ${dayDiff(now, d._end)} hari` : start === null ? 'Tanggal tidak terbaca' : start > 0 ? `Mulai ${start} hari lagi` : 'Jadwal hari ini';
+        return panelRow(d, label, `<button class="btn btn-action needs-sync" ${d._busy ? 'disabled' : ''} onclick="openWorkspace(${d.rowIndex})">Tinjau</button>`);
+      }).join('') || '<div class="empty">Tidak ada permohonan yang menunggu approval.</div>';
+    }
+
+    function panelRow(d, label, action) {
+      return `
+        <div class="panel-row">
+          <div>
+            <b>${esc(d.nama || '-')}</b>
+            <div class="clamp" title="${esc(facilityOf(d))}">${esc(facilityOf(d))}</div>
+            <div class="muted">${esc(d.tglMulai)} s/d ${esc(d.tglSelesai)}</div>
+            ${d._group === 'menunggu' && d.keputusan ? `<div class="muted clamp">Keputusan: ${esc(d.keputusan)}</div>` : ''}
+          </div>
+          <div class="panel-side"><b>${label}</b><br>${action}</div>
+        </div>`;
+    }
+
+    function setFilter(key) {
+      const select = $('statusFilter');
+      select.value = select.value === key ? 'ALL' : key;
+      filterData();
+    }
+
+    // ---------- TABEL ----------
+    function debounceSearch() { clearTimeout(state.searchTimeout); state.searchTimeout = setTimeout(filterData, 200); }
+
+    function filterData(keepPage) {
+      const query = $('searchBox').value.trim().toLowerCase();
+      const filter = $('statusFilter').value;
+      filteredDataGlobal = allDataGlobal.filter(d =>
+        (filter === 'ALL' || d._group === filter || d._phase === filter) && d._search.includes(query));
+      if (keepPage !== true) {
+        currentPage = 1;
+        renderRekap();
+      }
       displayCurrentPage();
     }
 
     function displayCurrentPage() {
-      const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-      const paginatedData = filteredDataGlobal.slice(startIndex, startIndex + ITEMS_PER_PAGE);
-      renderTable(paginatedData, startIndex);
-      
       const totalPages = Math.ceil(filteredDataGlobal.length / ITEMS_PER_PAGE) || 1;
+      currentPage = Math.min(currentPage, totalPages);
+      const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+      renderTable(filteredDataGlobal.slice(startIndex, startIndex + ITEMS_PER_PAGE), startIndex);
       const endItem = Math.min(currentPage * ITEMS_PER_PAGE, filteredDataGlobal.length);
-      const startItem = filteredDataGlobal.length > 0 ? startIndex + 1 : 0;
-      
-      document.getElementById('pageInfo').innerText = `Menampilkan ${startItem} - ${endItem} dari ${filteredDataGlobal.length} data`;
-      document.getElementById('btnPrev').disabled = currentPage === 1;
-      document.getElementById('btnNext').disabled = currentPage === totalPages;
+      $('pageInfo').innerText = `Menampilkan ${filteredDataGlobal.length ? startIndex + 1 : 0} - ${endItem} dari ${filteredDataGlobal.length} data`;
+      $('btnPrev').disabled = currentPage === 1;
+      $('btnNext').disabled = currentPage === totalPages;
     }
 
-    function changePageData(direction) {
-        currentPage += direction;
-        displayCurrentPage();
-    }
+    function changePageData(direction) { currentPage += direction; displayCurrentPage(); }
 
     function renderTable(data, startIndex) {
-      const tbody = document.getElementById('tableBody');
-      if (!data || data.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 40px;">Tidak ada data.</td></tr>';
-        return;
-      }
-
-      tbody.innerHTML = data.map((item, i) => {
-        let statusLower = (item.statusOption || '').toLowerCase();
-        let badgeClass = 'menunggu';
-        if (statusLower.includes('tidak') || statusLower.includes('tolak')) badgeClass = 'ditolak';
-        else if (statusLower.includes('setuju')) badgeClass = 'disetujui';
-
-        let keputusanHtml = '-';
-        if (item.keputusan) {
-          keputusanHtml = `
-            <div style="font-size: 12px; color: #0f172a; font-weight: 500; max-height: 3.6em; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;" title="${item.keputusan}">
-              📝 ${item.keputusan}
-            </div>
-          `;
-        } else {
-          keputusanHtml = `<span style="color: #94a3b8; font-size: 12px;">Belum ada</span>`;
-        }
-        
-        // Deteksi File Apakah ini asli atau "Telah Di-save"
-        const isSigned = item.suratUrl.includes("1KJ658U0IIREnaBJgBuu4EP2J2lLr-cBd") || item.suratUrl.includes("Signed");
-        const pdfBtnHtml = item.suratUrl 
-            ? `<a href="${item.suratUrl}" target="_blank" class="btn btn-outline" style="padding:4px 8px; font-size:12px; text-decoration:none;">📄 ${isSigned ? 'PDF (Telah TTD)' : 'PDF (Asli)'}</a>` 
-            : '<span style="color:#94a3b8; font-size: 12px;">Tanpa Surat</span>';
-
+      const badges = { menunggu: 'menunggu', setuju: 'disetujui', ditolak: 'ditolak', catatan: 'catatan' };
+      $('tableBody').innerHTML = data.map((item, i) => {
+        const surat = String(item.suratUrl || '');
+        const isSigned = surat.includes("1KJ658U0IIREnaBJgBuu4EP2J2lLr-cBd") || surat.includes("Signed");
+        const pdfHtml = /^https?:/i.test(surat)
+          ? `<a href="${esc(surat)}" target="_blank" rel="noopener" class="btn btn-outline" style="padding:4px 8px; font-size:12px; text-decoration:none;">📄 ${isSigned ? 'PDF (Telah TTD)' : 'PDF (Asli)'}</a>`
+          : '<span class="muted">Tanpa Surat</span>';
+        const off = item._busy ? 'disabled' : '';
         return `
-          <tr>
+          <tr class="${item._busy ? 'busy' : ''}">
             <td><b>${startIndex + i + 1}</b></td>
             <td>
-              <div style="font-weight: 600; color: var(--primary);">${item.nama || '-'}</div>
-              <div style="font-size: 12px; color: var(--text-muted);">NIP/NIM: ${item.nip || '-'}</div>
-              <div style="font-size: 12px; color: var(--text-muted);">📞 ${item.noHp || '-'}</div>
+              <div style="font-weight: 600; color: var(--primary);">${esc(item.nama || '-')}</div>
+              <div class="muted">NIP/NIM: ${esc(item.nip || '-')}</div>
+              <div class="muted">📞 ${esc(item.noHp || '-')}</div>
             </td>
             <td>
-              <div style="font-weight: 500;">${item.detailFasilitas !== '-' ? item.detailFasilitas : item.jenisFasilitas}</div>
-              <div style="font-size: 12px; color: var(--text-muted);">📅 ${item.tglMulai} s/d ${item.tglSelesai}</div>
+              <div style="font-weight: 500;">${esc(facilityOf(item))}</div>
+              <div class="muted">📅 ${esc(item.tglMulai)} s/d ${esc(item.tglSelesai)}</div>
             </td>
-            <td>${pdfBtnHtml}</td>
-            <td><span class="badge ${badgeClass}">${item.statusOption}</span></td>
-            <td>${keputusanHtml}</td>
-            <td style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn btn-action" style="padding: 6px 10px; font-size: 12px; flex:1;" onclick="openEmailModal(${item.rowIndex})" title="Email">✉️</button>
-              <button class="btn btn-outline" style="padding: 6px 10px; font-size: 12px; flex:1;" onclick="openWorkspace(${item.rowIndex})" title="TTD PDF">✍️</button>
-              <button class="btn btn-outline" style="padding: 6px 10px; font-size: 12px; flex:1; color:var(--danger); border-color:var(--danger);" onclick="deleteRowAction(${item.rowIndex}, this)" title="Hapus Permanen">🗑️</button>
-            </td>
-          </tr>
-        `;
-      }).join('');
+            <td>${pdfHtml}</td>
+            <td><span class="badge ${badges[item._group]}">${esc(item.statusOption || 'Menunggu')}</span></td>
+            <td>${item.keputusan ? `<div class="clamp" style="font-size:12px; font-weight:500;" title="${esc(item.keputusan)}">📝 ${esc(item.keputusan)}</div>` : '<span class="muted">Belum ada</span>'}</td>
+            <td><div class="row-actions">
+              <button class="btn btn-action needs-sync" ${off} onclick="openEmailModal(${item.rowIndex})" title="Email" aria-label="Email">✉️</button>
+              <button class="btn btn-outline needs-sync" ${off} onclick="openWorkspace(${item.rowIndex})" title="TTD PDF" aria-label="TTD PDF">✍️</button>
+              <button class="btn btn-outline needs-sync" ${off} style="color:var(--danger); border-color:var(--danger);" onclick="deleteRowAction(${item.rowIndex})" title="Hapus Permanen" aria-label="Hapus Permanen">🗑️</button>
+            </div></td>
+          </tr>`;
+      }).join('') || '<tr><td colspan="7" class="empty">Tidak ada data.</td></tr>';
     }
 
-    async function deleteRowAction(rowIndex, btnEl) {
-      if(!confirm("⚠️ PERINGATAN: Apakah Anda yakin ingin menghapus permohonan ini secara permanen?")) return;
-      const originalText = btnEl.innerHTML;
-      btnEl.innerHTML = `<span class="spinner" style="width:12px; height:12px;"></span>`; btnEl.disabled = true;
-
-      try {
-        const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'deleteRow', data: { rowIndex: rowIndex } }) });
-        const json = await res.json();
-        if (json.status === 'success') { showToast(json.message, "success"); loadData(); } 
-        else throw new Error(json.message);
-      } catch (err) { showToast(err.message, "error"); btnEl.innerHTML = originalText; btnEl.disabled = false; }
-    }
-
-    function openEmailModal(rowIndex) {
-      activeEmailRow = rowIndex;
+    // ---------- HAPUS ----------
+    function deleteRowAction(rowIndex) {
+      if (!ensureSynced()) return;
+      if (state.jobs > 0) return showToast("Tunggu proses lain selesai sebelum menghapus.", "info");
       const item = allDataGlobal.find(d => d.rowIndex === rowIndex);
-      if(item) {
-        document.getElementById('emailToInput').value = item.email || '';
-        document.getElementById('emailCcInput').value = item.emailCc || '';
-        document.getElementById('emailMessageInput').value = item.keputusan || '';
-      }
-      document.getElementById('emailModal').style.display = 'flex';
+      if (!item || !confirm(`⚠️ PERINGATAN: Hapus permohonan ${item.nama} (${item.tglMulai}) secara permanen?`)) return;
+      setSynced(false);   // nomor baris dapat bergeser; aksi lain dikunci sampai sinkronisasi selesai
+      runJob("Menghapus permohonan", item, () => api({ action: 'deleteRow', data: { rowIndex: rowIndex } }), () => {
+        allDataGlobal = allDataGlobal.filter(d => d !== item);
+      });
     }
 
-    function closeEmailModal() { document.getElementById('emailModal').style.display = 'none'; }
+    // ---------- EMAIL ----------
+    function openEmailModal(rowIndex) {
+      if (!ensureSynced()) return;
+      const item = allDataGlobal.find(d => d.rowIndex === rowIndex);
+      if (!item) return;
+      state.emailItem = item;
+      $('emailToInput').value = item.email || '';
+      $('emailCcInput').value = item.emailCc || '';
+      $('emailMessageInput').value = item.keputusan || '';
+      $('emailModal').style.display = 'flex';
+    }
 
-    async function sendEmailConfirm() {
-      const btn = document.getElementById('btnSendEmailConfirm');
-      const prevText = btn.innerHTML;
-      btn.innerHTML = `<span class="spinner"></span> Mengirim...`; btn.disabled = true;
+    function closeEmailModal() { $('emailModal').style.display = 'none'; }
 
-      const emailTo = document.getElementById('emailToInput').value;
-      const emailCc = document.getElementById('emailCcInput').value;
-      const keputusan = document.getElementById('emailMessageInput').value;
+    function sendEmailConfirm() {
+      const target = state.emailItem;
+      const emailTo = $('emailToInput').value, emailCc = $('emailCcInput').value, keputusan = $('emailMessageInput').value;
+      const submit = () => {
+        if (!ensureSynced()) return false;
+        const item = resolveItem(target);
+        if (!item) { showToast("Baris permohonan berubah. Buka kembali dari tabel.", "error"); return false; }
+        if (item._busy) { showToast("Permohonan ini masih diproses.", "info"); return false; }
+        runJob(`Mengirim email ${item.nama}`, item,
+          () => api({ action: 'sendNotificationEmail', data: { rowIndex: item.rowIndex, emailTo, emailCc, keputusan } }),
+          () => { item.keputusan = keputusan; item.emailCc = emailCc; }, submit);
+        return true;
+      };
+      if (submit()) closeEmailModal();
+    }
 
-      try {
-        const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'sendNotificationEmail', data: { rowIndex: activeEmailRow, emailTo, emailCc, keputusan } }) });
-        const json = await res.json();
-        if (json.status === 'success') { showToast(json.message, "success"); closeEmailModal(); loadData(); } 
-        else throw new Error(json.message);
-      } catch (err) { showToast(err.message, "error"); } 
-      finally { btn.innerHTML = prevText; btn.disabled = false; }
+    // ---------- WORKSPACE PDF ----------
+    const scripts = {};
+    function loadScript(src) {
+      return scripts[src] = scripts[src] || new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = src; el.onload = resolve;
+        el.onerror = () => { delete scripts[src]; el.remove(); reject(new Error("Pustaka PDF gagal dimuat")); };
+        document.head.appendChild(el);
+      });
+    }
+    const loadPdfLib = () => loadScript('https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js');
+    async function loadPdfLibs() {
+      loadPdfLib().catch(() => {});   // disiapkan lebih awal, dicoba ulang saat menyimpan
+      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js');
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
     }
 
     function openWorkspace(rowIndex) {
-      state.activeRow = rowIndex;
-      document.getElementById('pdfModal').style.display = 'flex';
-      document.getElementById('pdfCanvas').style.display = 'none';
-      document.getElementById('placeholderText').style.display = 'block';
-      document.getElementById('dragSig').style.display = 'none';
-      document.getElementById('dragText').style.display = 'none';
-      document.getElementById('pageCount').innerText = '-';
-      document.getElementById('pageNum').innerText = '1';
-      
-      const btnFetch = document.getElementById('btnFetchPdf');
-      btnFetch.innerHTML = '📥 Tarik Dokumen PDF'; btnFetch.disabled = false;
-      state.pdfjsDoc = null;
-
+      if (!ensureSynced()) return;
       const item = allDataGlobal.find(d => d.rowIndex === rowIndex);
-      if(item && item.statusOption) {
-        document.getElementById('pdfStatusSelect').value = item.statusOption;
-      } else {
-        document.getElementById('pdfStatusSelect').value = "Menunggu";
+      if (!item) return;
+      state.activeItem = item;
+      $('pdfModal').style.display = 'flex';
+      $('pdfCanvas').style.display = 'none';
+      $('placeholderText').style.display = 'block';
+      $('dragSig').style.display = 'none';
+      $('dragText').style.display = 'none';
+      $('pageCount').innerText = '-';
+      $('pageNum').innerText = '1';
+      state.pdfjsDoc = null; state.pdfBuffer = null;
+
+      // Status di luar tiga pilihan baku (mis. "done") dipertahankan sebagai opsi tambahan.
+      const select = $('pdfStatusSelect'), current = item.statusOption || 'Menunggu';
+      select.querySelectorAll('[data-extra]').forEach(o => o.remove());
+      if (![...select.options].some(o => o.value === current)) {
+        const option = new Option(current + ' (status saat ini)', current);
+        option.dataset.extra = '1';
+        select.add(option);
+      }
+      select.value = current;
+
+      if (item.suratUrl) fetchPdfForWorkspace();
+      else {
+        state.pdfToken++;
+        $('placeholderText').innerText = 'Permohonan ini tidak memiliki surat PDF.';
+        $('btnFetchPdf').innerHTML = 'Tanpa Surat'; $('btnFetchPdf').disabled = true;
       }
     }
 
     async function fetchPdfForWorkspace() {
-      const btn = document.getElementById('btnFetchPdf');
+      const token = ++state.pdfToken;   // mencegah PDF permohonan lain masuk ke workspace ini
+      const btn = $('btnFetchPdf');
       btn.innerHTML = `<span class="spinner"></span> Menarik PDF...`; btn.disabled = true;
-
+      $('placeholderText').innerText = 'Menarik dokumen PDF...';
       try {
-        const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'getPdfBase64', rowIndex: state.activeRow }) });
-        const json = await res.json();
-        if(json.status === 'success') {
-          state.fileName = json.data.fileName;
-          const binary = atob(json.data.base64); const bytes = new Uint8Array(binary.length);
-          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-          state.pdfBuffer = bytes.buffer;
-          state.pdfjsDoc = await pdfjsLib.getDocument({ data: bytes }).promise;
-          document.getElementById('pageCount').innerText = state.pdfjsDoc.numPages;
-          state.currentPdfPage = 1;
-          document.getElementById('placeholderText').style.display = 'none';
-          document.getElementById('pdfCanvas').style.display = 'block';
-          await renderPdfPage(state.currentPdfPage);
-          showToast("Dokumen berhasil ditarik", "success");
-          btn.innerHTML = `✅ Dokumen Dimuat`;
-        } else throw new Error(json.message);
-      } catch (err) { showToast(err.message, "error"); btn.innerHTML = `📥 Tarik Ulang PDF`; btn.disabled = false; }
+        const item = resolveItem(state.activeItem);
+        if (!item) throw new Error("Baris permohonan berubah. Buka kembali dari tabel.");
+        const [json] = await Promise.all([api({ action: 'getPdfBase64', rowIndex: item.rowIndex }), loadPdfLibs()]);
+        if (token !== state.pdfToken) return;
+        const bytes = Uint8Array.from(atob(json.data.base64), c => c.charCodeAt(0));
+        const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+        if (token !== state.pdfToken) return;
+        state.fileName = json.data.fileName;
+        state.pdfBuffer = bytes.buffer;
+        state.pdfjsDoc = doc;
+        state.currentPdfPage = 1;
+        $('pageCount').innerText = doc.numPages;
+        $('placeholderText').style.display = 'none';
+        $('pdfCanvas').style.display = 'block';
+        await renderPdfPage(1);
+        btn.innerHTML = '✅ Dokumen Dimuat';
+      } catch (err) {
+        if (token !== state.pdfToken) return;
+        showToast(err.message, "error");
+        $('placeholderText').innerText = 'Dokumen gagal dimuat. Klik "Tarik Ulang PDF".';
+        btn.innerHTML = '📥 Tarik Ulang PDF'; btn.disabled = false;
+      }
     }
 
     async function renderPdfPage(num) {
@@ -429,7 +673,9 @@
       const canvas = document.getElementById('pdfCanvas');
       const ctx = canvas.getContext('2d');
       canvas.height = viewport.height; canvas.width = viewport.width;
-      await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+      if (state.renderTask) state.renderTask.cancel();
+      const task = state.renderTask = page.render({ canvasContext: ctx, viewport: viewport });
+      try { await task.promise; } catch (e) { if (e.name !== 'RenderingCancelledException') throw e; return; }
       document.getElementById('pageNum').innerText = num;
     }
     
@@ -439,20 +685,18 @@
       if (newPage >= 1 && newPage <= state.pdfjsDoc.numPages) { state.currentPdfPage = newPage; renderPdfPage(newPage); }
     }
     
-    function closeModal() { document.getElementById('pdfModal').style.display = 'none'; }
+    function closeModal() { state.pdfToken++; $('pdfModal').style.display = 'none'; }
 
     async function loadSignature() {
       if(!state.pdfjsDoc) return showToast("Tarik dokumen PDF terlebih dahulu!", "error");
       const url = document.getElementById('ttdUrl').value;
       if(!url) return showToast("Masukkan Link TTD!", "error");
       try {
-        const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'getSignaturePngBase64', url: url }) });
-        const json = await res.json();
-        if(json.status === 'success') {
-          document.getElementById('imgSig').src = `data:${json.data.mimeType};base64,${json.data.base64}`;
-          const el = document.getElementById('dragSig');
-          el.style.display = 'block'; el.style.top = '150px'; el.style.left = '150px'; resizeSig();
-        } else throw new Error(json.message);
+        if (!state.signatures.has(url)) state.signatures.set(url, (await api({ action: 'getSignaturePngBase64', url: url })).data);
+        const sig = state.signatures.get(url);
+        $('imgSig').src = `data:${sig.mimeType};base64,${sig.base64}`;
+        const el = $('dragSig');
+        el.style.display = 'block'; el.style.top = '150px'; el.style.left = '150px'; resizeSig();
       } catch (e) { showToast(e.message, "error"); }
     }
 
@@ -482,10 +726,12 @@
 
     async function saveDocument() {
       if(!state.pdfjsDoc) return showToast("Dokumen PDF belum dimuat!", "error");
+      if (!ensureSynced()) return;
       const btn = document.getElementById('btnSaveDoc');
       btn.innerHTML = `<span class="spinner"></span> Memproses...`; btn.disabled = true;
       
       try {
+        await loadPdfLib();
         const { PDFDocument, rgb } = PDFLib;
         const pdfDoc = await PDFDocument.load(state.pdfBuffer);
         const page = pdfDoc.getPages()[state.currentPdfPage - 1];
@@ -501,7 +747,7 @@
           const relY = sigRect.top - canvasRect.top;
           const imgEl = document.getElementById('imgSig');
           const imgBytes = await fetch(imgEl.src).then(r => r.arrayBuffer());
-          const img = imgEl.src.includes('png') ? await pdfDoc.embedPng(imgBytes) : await pdfDoc.embedJpg(imgBytes);
+          const img = imgEl.src.startsWith('data:image/png') ? await pdfDoc.embedPng(imgBytes) : await pdfDoc.embedJpg(imgBytes);
           
           const pdfWidth = sigRect.width * sX;
           const pdfHeight = sigRect.height * sY;
@@ -523,34 +769,24 @@
         }
 
         const pdfBytes = await pdfDoc.save();
-        let binary = ''; 
-        const bytesArr = new Uint8Array(pdfBytes);
-        for (let i = 0; i < bytesArr.byteLength; i++) binary += String.fromCharCode(bytesArr[i]);
-
-        const selectedStatus = document.getElementById('pdfStatusSelect').value;
-
-        const res = await fetch(GAS_URL, { 
-          method: 'POST', 
-          body: JSON.stringify({ 
-            action: 'saveSignedPdf', 
-            data: { 
-              rowIndex: state.activeRow, 
-              base64Data: btoa(binary), 
-              fileName: state.fileName,
-              statusOption: selectedStatus
-            } 
-          }) 
+        const base64Data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(',')[1]);
+          reader.onerror = () => reject(new Error("PDF gagal dikonversi"));
+          reader.readAsDataURL(new Blob([pdfBytes]));
         });
-        const json = await res.json();
-        
-        if(json.status === 'success') { 
-          showToast(json.message, "success"); 
-          closeModal(); 
-          loadData(); 
-        } else {
-          throw new Error(json.message);
-        }
-        
+        const statusOption = $('pdfStatusSelect').value, target = state.activeItem, fileName = state.fileName;
+        const submit = () => {
+          if (!ensureSynced()) return false;
+          const item = resolveItem(target);
+          if (!item) { showToast("Baris permohonan berubah. Buka kembali dari tabel.", "error"); return false; }
+          if (item._busy) { showToast("Permohonan ini masih diproses.", "info"); return false; }
+          runJob(`Menyimpan PDF ${item.nama}`, item,
+            () => api({ action: 'saveSignedPdf', data: { rowIndex: item.rowIndex, base64Data, fileName, statusOption } }),
+            () => { item.statusOption = statusOption; }, submit);
+          return true;
+        };
+        if (submit()) closeModal();
       } catch (e) { 
         showToast(e.message, "error"); 
       } finally { 
@@ -559,12 +795,21 @@
       }
     }
 
-    function showToast(msg, type = "success") {
-      const container = document.getElementById('toast-container');
+    function showToast(msg, type = "success", { sticky = false, spinner = false, retry = null } = {}) {
       const toast = document.createElement('div'); toast.className = `toast ${type}`;
-      toast.innerHTML = `<div style="display:flex; gap:10px;"><span style="font-size:18px;">${type === 'success' ? '✅' : '⚠️'}</span><span>${msg}</span></div>`;
-      container.appendChild(toast);
-      setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 4000);
+      const icon = spinner ? '<span class="spinner"></span>' : { success: '✅', error: '⚠️', info: 'ℹ️' }[type];
+      toast.innerHTML = `<div style="display:flex; gap:10px; align-items:center;"><span>${icon}</span><span style="flex:1;">${esc(msg)}</span></div>`;
+      const addButton = (label, action) => {
+        const b = document.createElement('button');
+        b.className = 'btn btn-outline'; b.style.cssText = 'padding:4px 10px; font-size:12px; margin:10px 8px 0 0;';
+        b.textContent = label; b.onclick = () => { if (action() !== false) toast.remove(); };
+        toast.appendChild(b);
+      };
+      if (retry) addButton('Coba lagi', retry);
+      if (sticky && !spinner) addButton('Tutup', () => {});
+      $('toast-container').appendChild(toast);
+      if (!sticky) setTimeout(() => toast.remove(), 4500);
+      return toast;
     }
   </script>
 </body>
