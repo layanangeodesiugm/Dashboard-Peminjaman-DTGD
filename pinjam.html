@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ajukan Peminjaman | Teknik Geodesi UGM</title>
+  <meta name="description" content="Pengajuan peminjaman alat laboratorium dan sarana prasarana Departemen Teknik Geodesi FT UGM.">
+  <meta name="theme-color" content="#0f2a56">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --navy: #0f2a56; --primary: #1f57b8; --soft: #e8effb; --gold: #f4b91f; --danger: #b92c2c; --bg: #f3f5f9; --ink: #14213a; --muted: #5b6880; --line: #d9dfea; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    [hidden] { display: none !important; }
+    body { background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.55; }
+    button, input, textarea { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid rgba(31,87,184,0.45); outline-offset: 2px; }
+    .layout { display: grid; grid-template-columns: 400px minmax(0, 1fr); min-height: 100vh; }
+
+    .intro { position: sticky; top: 0; height: 100vh; overflow: auto; background: var(--navy); color: white; padding: 44px 36px; }
+    .intro .dept { color: #b9c8e4; font-size: 14px; }
+    .intro h1 { font-size: 32px; font-weight: 800; line-height: 1.18; letter-spacing: -0.02em; margin: 8px 0 32px; text-wrap: balance; }
+    .intro summary { font-weight: 700; cursor: pointer; margin-bottom: 16px; }
+    .flow { list-style: none; counter-reset: f; }
+    .flow li { counter-increment: f; position: relative; padding: 0 0 20px 42px; color: #d5dff2; font-size: 14px; }
+    .flow li b { display: block; color: white; font-size: 15px; }
+    .flow li::before { content: counter(f); position: absolute; left: 0; top: 0; width: 27px; height: 27px; border-radius: 50%; border: 1.5px solid #7f9ccd; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: white; }
+    .flow li:not(:last-child)::after { content: ''; position: absolute; left: 13px; top: 32px; bottom: 5px; width: 1.5px; background: #4a689e; }
+    .template { margin-top: 12px; padding-top: 24px; border-top: 1px solid #2f4b7d; font-size: 14px; color: #d5dff2; }
+    .template a { display: inline-block; margin-top: 12px; background: var(--gold); color: var(--navy); font-weight: 700; text-decoration: none; padding: 11px 18px; border-radius: 10px; }
+
+    main { padding: 44px 40px 64px; }
+    .wrap { max-width: 680px; margin: 0 auto; }
+    .steps { display: flex; gap: 10px; list-style: none; margin-bottom: 32px; }
+    .steps li { flex: 1; border-top: 4px solid var(--line); padding-top: 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .steps li.on { border-color: var(--primary); color: var(--ink); }
+    h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; outline: none; }
+    .lead { color: var(--muted); margin: 4px 0 26px; }
+    .field { margin-bottom: 20px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+    label, legend { display: block; font-weight: 600; font-size: 14px; margin-bottom: 7px; }
+    fieldset { border: none; }
+    .hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
+    input:not([type=radio]):not([type=file]), textarea { width: 100%; background: white; border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; min-height: 50px; }
+    textarea { resize: vertical; min-height: 120px; }
+    .bad input:not([type=radio]), .bad textarea, .bad .drop { border-color: var(--danger) !important; }
+    .err { color: var(--danger); font-size: 13px; font-weight: 600; margin-top: 6px; }
+    .opts { display: grid; gap: 10px; }
+    .opt { position: relative; display: flex; gap: 14px; align-items: center; background: white; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; cursor: pointer; margin: 0; font-weight: 400; }
+    .opt:hover { border-color: #9db4dc; }
+    .opt:has(:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); background: #f7faff; }
+    .opt input { width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; }
+    .opt b { display: block; font-weight: 700; }
+    .opt span span { color: var(--muted); font-size: 13px; }
+    .drop { display: block; background: white; border: 2px dashed #b8c5dc; border-radius: 14px; padding: 30px 20px; text-align: center; cursor: pointer; font-weight: 400; margin: 0; overflow-wrap: anywhere; }
+    .drop:hover, .drop.over { border-color: var(--primary); background: #f7faff; }
+    .drop:focus-within { outline: 3px solid rgba(31,87,184,0.45); outline-offset: 2px; }
+    .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .drop b { display: block; font-size: 16px; }
+    .drop.has { border-style: solid; border-color: #7fb89f; background: #f1faf6; }
+    .review { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 6px 18px; margin: 26px 0 0; }
+    .review div { display: grid; grid-template-columns: 130px 1fr; gap: 14px; padding: 11px 0; border-bottom: 1px solid #eaeef5; font-size: 14px; }
+    .review div:last-child { border: none; }
+    .review dt { color: var(--muted); } .review dd { overflow-wrap: anywhere; white-space: pre-line; font-weight: 500; }
+    .btns { display: flex; justify-content: space-between; gap: 12px; margin-top: 30px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid transparent; border-radius: 12px; padding: 13px 24px; font-weight: 700; cursor: pointer; text-decoration: none; }
+    .btn.main { background: var(--primary); color: white; margin-left: auto; } .btn.main:hover { background: #18479a; }
+    .btn.alt { background: white; border-color: var(--line); color: var(--ink); } .btn.alt:hover { background: #eef2f8; }
+    .btn:disabled { opacity: 0.65; cursor: progress; }
+    .alert { background: #fdeeee; border: 1px solid #efc3c3; color: #8f2020; border-radius: 12px; padding: 14px 16px; margin-top: 22px; }
+    .spin { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.4); border-top-color: white; border-radius: 50%; animation: r 1s linear infinite; }
+    @keyframes r { to { transform: rotate(360deg); } }
+    .done { background: white; border: 1px solid var(--line); border-radius: 18px; padding: 36px; }
+    .done svg { width: 56px; height: 56px; color: #0f8a5f; margin-bottom: 16px; }
+    .done p { margin-top: 10px; }
+    .done .btns { justify-content: flex-start; flex-wrap: wrap; } .done .btn.main { margin: 0; }
+    .hp { position: absolute; left: -9999px; }
+
+    @media (max-width: 960px) {
+      .layout { display: block; }
+      .intro { position: static; height: auto; padding: 28px 20px 24px; }
+      .intro h1 { font-size: 26px; margin-bottom: 20px; }
+      .template { margin-top: 4px; padding-top: 18px; }
+      main { padding: 28px 20px 48px; }
+    }
+    @media (max-width: 520px) {
+      .two { grid-template-columns: 1fr; }
+      input:not([type=radio]):not([type=file]), textarea { font-size: 16px; }
+      .review div { grid-template-columns: 1fr; gap: 0; }
+      .btns .btn { flex: 1; padding: 13px 14px; }
+      .done { padding: 24px 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="intro">
+      <p class="dept">Departemen Teknik Geodesi FT UGM</p>
+      <h1>Peminjaman alat dan ruang</h1>
+      <details id="flow" open>
+        <summary>Alur peminjaman</summary>
+        <ol class="flow">
+          <li><b>Konsultasi</b>Tanyakan ketersediaan dan jadwal kepada pengelola sarana prasarana, laboratorium, atau pengurus departemen.</li>
+          <li><b>Isi formulir</b>Lengkapi data dan unggah surat peminjaman.</li>
+          <li><b>Tunggu keputusan</b>Pengurus departemen meninjau permohonan. Jika belum disetujui, konsultasikan kembali.</li>
+          <li><b>Gunakan fasilitas</b>Persetujuan dikirim melalui email.</li>
+        </ol>
+      </details>
+      <div class="template">Belum memiliki surat permohonan?<br><a href="https://ugm.id/formatsuratpeminjamanDTGD" target="_blank" rel="noopener">Ambil template surat</a></div>
+    </aside>
+
+    <main>
+      <div class="wrap">
+        <form id="form" novalidate>
+          <ol class="steps" aria-label="Langkah pengisian"><li>1. Data peminjam</li><li>2. Fasilitas dan jadwal</li><li>3. Surat dan kirim</li></ol>
+
+          <section data-step>
+            <h2 tabindex="-1">Data peminjam</h2>
+            <p class="lead">Semua isian wajib dilengkapi.</p>
+            <div class="field"><label for="nama">Nama peminjam</label><input id="nama" name="nama" maxlength="150" autocomplete="name"></div>
+            <div class="field"><label for="nip">NIM, NIP, NIKA, atau nomor KTP</label><input id="nip" name="nip" maxlength="50" autocomplete="off"></div>
+            <div class="two">
+              <div class="field"><label for="email">Alamat email</label><input id="email" name="email" type="email" maxlength="150" autocomplete="email"><p class="hint">Surat balasan dikirim ke alamat ini.</p></div>
+              <div class="field"><label for="noHp">Nomor HP</label><input id="noHp" name="noHp" type="tel" maxlength="25" autocomplete="tel" placeholder="08..."></div>
+            </div>
+          </section>
+
+          <section data-step hidden>
+            <h2 tabindex="-1">Fasilitas dan jadwal</h2>
+            <p class="lead">Pastikan ketersediaannya sudah dikonsultasikan.</p>
+            <fieldset class="field" id="f-jenis"><legend>Jenis fasilitas</legend>
+              <div class="opts">
+                <label class="opt"><input type="radio" name="jenis" value="Laboratorium (Alat praktikum, Komputer, dll)"><span><b>Laboratorium</b><span>Alat praktikum, komputer, dan lainnya</span></span></label>
+                <label class="opt"><input type="radio" name="jenis" value="Sarana Prasarana (Ruangan, LCD, Alat Sound, Mobil, dll)"><span><b>Sarana prasarana</b><span>Ruangan, LCD, alat sound, mobil, dan lainnya</span></span></label>
+                <label class="opt"><input type="radio" name="jenis" value="Laboratorium &amp; Sarana Prasarana (Kombinasi keduanya)"><span><b>Keduanya</b><span>Laboratorium dan sarana prasarana</span></span></label>
+              </div>
+            </fieldset>
+            <div class="field"><label for="detail">Rincian yang dipinjam</label><textarea id="detail" name="detail" maxlength="2000" placeholder="Contoh: GPS Geodetik (2), Statif (2), Ruang Kelas III.4"></textarea><p class="hint">Tuliskan nama alat atau ruang beserta jumlahnya.</p></div>
+            <div class="two">
+              <div class="field"><label for="mulai">Mulai peminjaman</label><input id="mulai" name="mulai" type="date"></div>
+              <div class="field"><label for="selesai">Selesai peminjaman</label><input id="selesai" name="selesai" type="date"></div>
+            </div>
+          </section>
+
+          <section data-step hidden>
+            <h2 tabindex="-1">Surat dan kirim</h2>
+            <p class="lead">Unggah surat, lalu periksa kembali data Anda.</p>
+            <div class="field" id="f-surat">
+              <label class="drop" id="drop"><input type="file" id="surat" accept="application/pdf,.pdf"><b id="fileName">Pilih surat peminjaman</b><span class="hint" id="fileInfo">atau tarik berkas ke sini. Format PDF, maksimal 10 MB.</span></label>
+            </div>
+            <dl class="review" id="review"></dl>
+          </section>
+
+          <div class="hp" aria-hidden="true"><label>Situs web<input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <div class="alert" id="alert" role="alert" hidden></div>
+          <div class="btns">
+            <button type="button" class="btn alt" id="back" hidden>Kembali</button>
+            <button type="submit" class="btn main" id="next">Lanjut</button>
+          </div>
+        </form>
+
+        <section class="done" id="done" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
+          <h2 tabindex="-1">Permohonan terkirim</h2>
+          <p>Satu langkah lagi: konfirmasikan permohonan ini kepada bagian umum (Mbak Hani) melalui WhatsApp.</p>
+          <dl class="review" id="receipt"></dl>
+          <div class="btns">
+            <a class="btn main" id="wa" target="_blank" rel="noopener">Konfirmasi lewat WhatsApp</a>
+            <button type="button" class="btn alt" onclick="location.reload()">Ajukan permohonan lain</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbz4qwtpcKktiiCMB80yqnFrCMUS3luu2zx1TR0NQiB62OrGSeQbO3zzLeWaJgepmutW-g/exec";
+    const WA_ADMIN = "6285600724058";
+    const MAX_MB = 10;
+    const $ = id => document.getElementById(id);
+    const form = $('form'), sections = [...document.querySelectorAll('[data-step]')], stepItems = [...document.querySelectorAll('.steps li')];
+    let step = 0, file = null, sending = false;
+    const requestId = Date.now().toString(36) + Math.random().toString(36).slice(2, 12);   // mencegah data ganda saat dikirim ulang
+    if (matchMedia('(max-width: 960px)').matches) $('flow').open = false;
+
+    const val = name => (new FormData(form).get(name) || '').toString().trim();
+    const longDate = v => new Date(v + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const period = () => val('mulai') === val('selesai') ? longDate(val('mulai')) : longDate(val('mulai')) + ' sampai ' + longDate(val('selesai'));
+
+    const rules = [
+      { nama: v => v ? '' : 'Isi nama peminjam.',
+        nip: v => v ? '' : 'Isi nomor identitas.',
+        email: v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? '' : 'Isi alamat email yang valid, misalnya nama@mail.ugm.ac.id.',
+        noHp: v => /^\+?[\d\s-]{8,24}$/.test(v) ? '' : 'Isi nomor HP yang aktif, hanya angka.' },
+      { jenis: v => v ? '' : 'Pilih jenis fasilitas.',
+        detail: v => v ? '' : 'Tuliskan alat atau ruang yang dipinjam.',
+        mulai: v => v ? '' : 'Pilih tanggal mulai.',
+        selesai: v => !v ? 'Pilih tanggal selesai.' : val('mulai') && v < val('mulai') ? 'Tanggal selesai tidak boleh sebelum tanggal mulai.' : '' },
+      { surat: () => file ? '' : 'Unggah surat peminjaman dalam format PDF.' }
+    ];
+    const fieldOf = name => $('f-' + name) || $(name).closest('.field');
+
+    function setError(name, msg) {
+      const box = fieldOf(name), input = $(name) || box.querySelector('input');
+      box.classList.toggle('bad', !!msg);
+      let el = box.querySelector('.err');
+      if (!msg) { if (el) el.remove(); input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); return; }
+      if (!el) { el = document.createElement('p'); el.className = 'err'; el.id = 'err-' + name; box.appendChild(el); }
+      el.textContent = msg;
+      input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', el.id);
+    }
+
+    function validate(index) {
+      let first = null;
+      Object.entries(rules[index]).forEach(([name, rule]) => {
+        const msg = rule(val(name));
+        setError(name, msg);
+        if (msg && !first) first = $(name) || fieldOf(name).querySelector('input');
+      });
+      if (first) first.focus();
+      return !first;
+    }
+
+    function fillList(target, rows) {
+      target.replaceChildren(...rows.map(([k, v]) => {
+        const div = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = k; dd.textContent = v; div.append(dt, dd); return div;
+      }));
+    }
+    const summary = () => [['Nama', val('nama')], ['Identitas', val('nip')], ['Kontak', val('email') + '\n' + val('noHp')],
+      ['Jenis', val('jenis')], ['Rincian', val('detail')], ['Jadwal', period()]];
+
+    function show(index, focus = true) {
+      step = index;
+      sections.forEach((s, i) => { s.hidden = i !== index; });
+      stepItems.forEach((li, i) => { li.classList.toggle('on', i <= index); i === index ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current'); });
+      $('back').hidden = index === 0;
+      $('next').textContent = index === 2 ? 'Kirim permohonan' : 'Lanjut';
+      $('alert').hidden = true;
+      if (index === 2) fillList($('review'), summary());
+      if (focus) { sections[index].querySelector('h2').focus({ preventScroll: true }); document.querySelector('.steps').scrollIntoView({ block: 'nearest' }); }
+    }
+
+    form.addEventListener('input', e => { if (e.target.name && fieldOf && e.target.name !== 'website') setError(e.target.name, ''); });
+    $('mulai').addEventListener('change', () => { $('selesai').min = $('mulai').value; if (!$('selesai').value) $('selesai').value = $('mulai').value; setError('selesai', ''); });
+    $('back').addEventListener('click', () => show(step - 1));
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      if (sending || !validate(step)) return;
+      step < 2 ? show(step + 1) : send();
+    });
+
+    async function pickFile(f) {
+      if (!f) return;
+      let msg = '';
+      if (f.size > MAX_MB * 1048576) msg = 'Ukuran berkas melebihi ' + MAX_MB + ' MB. Kompres PDF terlebih dahulu.';
+      else if (!(await f.slice(0, 1024).text()).includes('%PDF-')) msg = 'Berkas bukan PDF. Simpan surat sebagai PDF, lalu unggah kembali.';
+      file = msg ? null : f;
+      $('drop').classList.toggle('has', !!file);
+      $('fileName').textContent = file ? file.name : 'Pilih surat peminjaman';
+      $('fileInfo').textContent = file ? (file.size / 1048576).toFixed(2).replace('.', ',') + ' MB. Klik untuk mengganti.' : 'atau tarik berkas ke sini. Format PDF, maksimal 10 MB.';
+      setError('surat', msg);
+    }
+    $('surat').addEventListener('change', e => { pickFile(e.target.files[0]); e.target.value = ''; });
+    ['dragover', 'dragleave', 'drop'].forEach(type => $('drop').addEventListener(type, e => {
+      e.preventDefault(); $('drop').classList.toggle('over', type === 'dragover');
+      if (type === 'drop') pickFile(e.dataTransfer.files[0]);
+    }));
+    const toBase64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = () => no(new Error('Berkas tidak dapat dibaca. Pilih ulang berkas.')); r.readAsDataURL(f); });
+
+    async function send() {
+      sending = true;
+      $('alert').hidden = true; $('next').disabled = $('back').disabled = true;
+      $('next').innerHTML = '<span class="spin"></span>Mengirim...';
+      try {
+        const data = { requestId, website: val('website'), fileName: file.name, base64Data: await toBase64(file) };
+        ['nama', 'nip', 'email', 'noHp', 'jenis', 'detail', 'mulai', 'selesai'].forEach(k => { data[k] = val(k); });
+        let json;
+        try {
+          const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'submitPeminjaman', data }) });
+          json = await res.json();
+        } catch (e) { throw new Error('Koneksi terputus. Data Anda masih tersimpan di halaman ini. Periksa internet, lalu kirim kembali.'); }
+        if (json.status !== 'success') throw new Error(json.message || 'Permohonan belum terkirim. Coba kembali.');
+        fillList($('receipt'), summary());
+        $('wa').href = 'https://wa.me/' + WA_ADMIN + '?text=' + encodeURIComponent('Selamat pagi/siang Mbak Hani, saya ' + val('nama') + ' (' + val('nip') + ') telah mengajukan peminjaman fasilitas:\n' + val('detail') + '\nJadwal: ' + period() + '\nMohon konfirmasinya. Terima kasih.');
+        sending = false;
+        form.hidden = true; $('done').hidden = false; $('done').querySelector('h2').focus(); window.scrollTo(0, 0);
+      } catch (e) {
+        $('alert').textContent = e.message; $('alert').hidden = false;
+      } finally {
+        sending = false;
+        $('next').disabled = $('back').disabled = false; $('next').textContent = 'Kirim permohonan';
+      }
+    }
+    window.addEventListener('beforeunload', e => { if (sending) { e.preventDefault(); e.returnValue = ''; } });
+    show(0, false);
+  </script>
+</body>
+</html>
