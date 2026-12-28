@@ -375,6 +375,7 @@
     let currentPage = 1;
     const ITEMS_PER_PAGE = 15;
     const CACHE_KEY = 'dtgd-peminjaman-v1';       // sessionStorage: terhapus saat tab ditutup
+    const APPROVAL_GRACE_DAYS = 30;               // masa tenggang approval setelah jadwal berakhir
     const AUTO_SYNC_MS = 5 * 60 * 1000;
     const state = {
       activeItem: null, emailItem: null, pdfBuffer: null, pdfjsDoc: null, currentPdfPage: 1, fileName: 'Dokumen.pdf', searchTimeout: null,
@@ -494,7 +495,7 @@
     function today() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
     const dayDiff = (a, b) => Math.round((a - b) / 86400000);
 
-    // _group: menunggu | setuju | ditolak | catatan ; _phase (khusus setuju): akan | berjalan | selesai
+    // _group: menunggu | kedaluwarsa (menunggu, lewat masa tenggang) | setuju | ditolak | catatan ; _phase (khusus setuju): akan | berjalan | selesai
     function prepareItem(item) {
       const status = String(item.statusOption || '').trim().toLowerCase();
       const decision = String(item.keputusan || '').trim().toLowerCase();
@@ -504,6 +505,7 @@
       else if (/setuju|^done$|^yes$|^selesai$/.test(status)) item._group = /^(di)?tolak/.test(decision) ? 'ditolak' : 'setuju';
       else if (!status || status.includes('menunggu')) item._group = 'menunggu';
       else item._group = 'catatan';
+      if (item._group === 'menunggu' && item._end && dayDiff(today(), item._end) > APPROVAL_GRACE_DAYS) item._group = 'kedaluwarsa';
       item._phase = '';
       if (item._group === 'setuju' && item._start) {
         const now = today();
@@ -532,7 +534,7 @@
 
     const FILTERS = [
       ['ALL', 'Semua'], ['menunggu', 'Butuh approval'], ['berjalan', 'Sedang berjalan'], ['akan', 'Akan datang'],
-      ['selesai', 'Selesai'], ['ditolak', 'Ditolak'], ['catatan', 'Catatan khusus']
+      ['selesai', 'Selesai'], ['ditolak', 'Ditolak'], ['catatan', 'Catatan khusus'], ['kedaluwarsa', 'Lewat lebih dari ' + APPROVAL_GRACE_DAYS + ' hari']
     ];
     let activeFilter = 'ALL', waitingTab = 'semua';
     const isPast = d => d._end && d._end < today();
@@ -540,7 +542,7 @@
 
     function renderRekap() {
       const now = today();
-      const count = { ALL: allDataGlobal.length, menunggu: 0, setuju: 0, ditolak: 0, catatan: 0, akan: 0, berjalan: 0, selesai: 0 };
+      const count = { ALL: allDataGlobal.length, menunggu: 0, kedaluwarsa: 0, setuju: 0, ditolak: 0, catatan: 0, akan: 0, berjalan: 0, selesai: 0 };
       const running = [];
       allDataGlobal.forEach(d => {
         count[d._group]++;
@@ -557,7 +559,7 @@
         `<button class="chip" aria-pressed="${activeFilter === key}" onclick="setFilter('${key}')">${label}<span>${count[key]}</span></button>`).join('');
 
       $('tiles').innerHTML = [
-        ['menunggu', 'Butuh approval', 'clock', `${waiting.length - late} jadwal aktif, ${late} jadwal sudah lewat`, 'wait'],
+        ['menunggu', 'Butuh approval', 'clock', waiting.length ? `${waiting.length - late} jadwal aktif, ${late} baru lewat` : 'Tidak ada yang perlu diproses', 'wait'],
         ['berjalan', 'Sedang berjalan', 'run', endSoon ? `${endSoon} berakhir dalam 3 hari` : 'Dalam masa pinjam', 'run'],
         ['akan', 'Akan datang', 'calendar', 'Belum mulai', ''],
         ['selesai', 'Selesai', 'check', 'Masa pinjam berakhir', ''],
@@ -568,7 +570,7 @@
           <span class="tile-label">${ic(icon)}${label}</span><span class="tile-value">${count[key]}</span><span class="tile-sub">${sub}</span>
         </button>`).join('');
 
-      renderWaiting(waiting);
+      renderWaiting(waiting, count.kedaluwarsa);
 
       running.sort((a, b) => a._end - b._end);
       $('runningInfo').innerText = 'Diurutkan dari yang paling cepat berakhir';
@@ -581,10 +583,11 @@
       renderCharts(now);
     }
 
-    function renderWaiting(waiting) {
+    function renderWaiting(waiting, expired) {
       const kinds = { semua: waiting.length, baru: 0, revisi: 0, lain: 0 };
       waiting.forEach(d => kinds[waitingKind(d)]++);
-      $('waitingInfo').innerText = 'Jadwal terdekat tampil lebih dahulu';
+      $('waitingInfo').innerText = `Jadwal aktif atau lewat maksimal ${APPROVAL_GRACE_DAYS} hari`;
+      $('waitingTabs').hidden = !waiting.length;
       $('waitingTabs').innerHTML = [['semua', 'Semua'], ['baru', 'Belum diputuskan'], ['revisi', 'Revisi'], ['lain', 'Lainnya']].map(([key, label]) =>
         `<button class="chip" aria-pressed="${waitingTab === key}" onclick="waitingTab='${key}'; renderRekap()">${label}<span>${kinds[key]}</span></button>`).join('');
       const list = waiting.filter(d => waitingTab === 'semua' || waitingKind(d) === waitingTab);
@@ -596,7 +599,8 @@
         const label = isPast(d) ? `Lewat ${dayDiff(now, d._end)} hari` : start === null ? 'Tanggal tidak terbaca' : start > 0 ? `Mulai ${start} hari lagi` : 'Jadwal hari ini';
         return panelRow(d, label, d.keputusan ? `<div class="muted clamp">Keputusan: ${esc(d.keputusan)}</div>` : '',
           `<button class="btn btn-action btn-sm needs-sync" ${d._busy ? 'disabled' : ''} onclick="openWorkspace(${d.rowIndex})">Tinjau</button>`);
-      }).join('') || '<div class="empty">Tidak ada permohonan pada kategori ini.</div>';
+      }).join('') || `<div class="empty">${waiting.length ? 'Tidak ada permohonan pada kategori ini.' : 'Tidak ada permohonan yang perlu approval saat ini.'}</div>`;
+      if (expired) $('waitingList').innerHTML += `<div class="panel-row"><div class="muted">${expired} permohonan lama lewat lebih dari ${APPROVAL_GRACE_DAYS} hari</div><button class="btn btn-outline btn-sm" onclick="openFiltered('kedaluwarsa')">Lihat</button></div>`;
     }
 
     function panelRow(d, label, extra, action) {
@@ -680,7 +684,7 @@
     function changePageData(direction) { currentPage += direction; displayCurrentPage(); window.scrollTo(0, 0); }
 
     function renderTable(data, startIndex) {
-      const badges = { menunggu: 'menunggu', setuju: 'disetujui', ditolak: 'ditolak', catatan: 'catatan' };
+      const badges = { menunggu: 'menunggu', setuju: 'disetujui', ditolak: 'ditolak', catatan: 'catatan', kedaluwarsa: 'catatan' };
       const phases = { berjalan: 'Sedang berjalan', akan: 'Akan datang', selesai: 'Masa pinjam berakhir' };
       $('tableBody').innerHTML = data.map((item, i) => {
         const surat = String(item.suratUrl || '');
@@ -704,7 +708,7 @@
             </td>
             <td>
               <span class="badge ${badges[item._group]}">${esc(item.statusOption || 'Menunggu')}</span>
-              <div class="muted">${phases[item._phase] || (item._group === 'menunggu' && isPast(item) ? 'Jadwal sudah lewat' : '')}</div>
+              <div class="muted">${phases[item._phase] || (/menunggu|kedaluwarsa/.test(item._group) && isPast(item) ? 'Jadwal sudah lewat' : '')}</div>
               ${isSigned ? '<div class="muted">Surat telah TTD</div>' : surat ? '' : '<div class="muted">Tanpa surat</div>'}
               ${note ? `<div class="muted clamp clamp3" title="${esc(note)}">Keputusan: ${esc(note)}</div>` : ''}
             </td>
