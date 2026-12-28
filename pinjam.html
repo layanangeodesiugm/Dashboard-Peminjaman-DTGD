@@ -76,16 +76,39 @@
     .done .btns { justify-content: flex-start; flex-wrap: wrap; } .done .btn.main { margin: 0; }
     .hp { position: absolute; left: -9999px; }
 
+    .steps button { display: block; width: 100%; min-height: 34px; background: none; border: none; text-align: left; font-weight: 600; cursor: pointer; }
+    .tabbar, .get-template { display: none; }
+
+    /* Smartphone dan tablet: bilah tab bawah, seragam dengan dashboard */
     @media (max-width: 960px) {
+      html { scroll-padding-bottom: 96px; }
       .layout { display: block; }
-      .intro { position: static; height: auto; padding: 28px 20px 24px; }
-      .intro h1 { font-size: 26px; margin-bottom: 20px; }
-      .template { margin-top: 4px; padding-top: 18px; }
-      main { padding: 28px 20px 48px; }
+      .intro { position: static; height: auto; padding: 20px; }
+      .intro > * { max-width: 680px; margin-left: auto; margin-right: auto; }
+      .intro .dept { font-size: 13px; }
+      .intro h1 { font-size: 22px; margin: 2px auto 0; }
+      .intro details, .intro .template { display: none; }
+      main { padding: 20px 20px 112px; }
+      .steps { margin-bottom: 24px; }
+      .steps button { min-height: 44px; }
+      input:not([type=radio]):not([type=file]), textarea { font-size: 16px; }
+      .get-template { display: block; margin-top: 14px; font-size: 14px; }
+      .get-template a { color: var(--primary); font-weight: 700; display: inline-block; padding: 6px 0; }
+
+      body[data-tab="alur"] main { display: none; }
+      body[data-tab="alur"] .intro { min-height: 100vh; padding-bottom: 112px; }
+      body[data-tab="alur"] .intro details { display: block; margin-top: 28px; }
+      body[data-tab="alur"] .intro .template { display: block; margin-top: 8px; }
+
+      .tabbar { display: flex; gap: 6px; position: fixed; inset: auto 0 0 0; z-index: 500; background: var(--navy); border-top: 1px solid #2f4b7d; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+      .tabbar a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 11px 8px; border-radius: 12px; color: #cfdaf0; font-size: 14px; font-weight: 600; text-decoration: none; }
+      .tabbar a[aria-current] { background: rgba(255,255,255,0.13); color: white; }
+      .tabbar a:focus-visible { outline-color: var(--gold); }
+      .tabbar svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+      .tabbar a[aria-current] svg { color: var(--gold); }
     }
     @media (max-width: 520px) {
       .two { grid-template-columns: 1fr; }
-      input:not([type=radio]):not([type=file]), textarea { font-size: 16px; }
       .review div { grid-template-columns: 1fr; gap: 0; }
       .btns .btn { flex: 1; padding: 13px 14px; }
       .done { padding: 24px 20px; }
@@ -113,7 +136,7 @@
     <main>
       <div class="wrap">
         <form id="form" novalidate>
-          <ol class="steps" aria-label="Langkah pengisian"><li>1. Data peminjam</li><li>2. Fasilitas dan jadwal</li><li>3. Surat dan kirim</li></ol>
+          <ol class="steps" aria-label="Langkah pengisian"><li><button type="button">1. Data peminjam</button></li><li><button type="button">2. Fasilitas dan jadwal</button></li><li><button type="button">3. Surat dan kirim</button></li></ol>
 
           <section data-step>
             <h2 tabindex="-1">Data peminjam</h2>
@@ -148,6 +171,7 @@
             <p class="lead">Unggah surat, lalu periksa kembali data Anda.</p>
             <div class="field" id="f-surat">
               <label class="drop" id="drop"><input type="file" id="surat" accept="application/pdf,.pdf"><b id="fileName">Pilih surat peminjaman</b><span class="hint" id="fileInfo">atau tarik berkas ke sini. Format PDF, maksimal 10 MB.</span></label>
+              <p class="get-template">Belum memiliki surat? <a href="https://ugm.id/formatsuratpeminjamanDTGD" target="_blank" rel="noopener">Ambil template surat</a></p>
             </div>
             <dl class="review" id="review"></dl>
           </section>
@@ -174,6 +198,11 @@
     </main>
   </div>
 
+  <nav class="tabbar" aria-label="Menu utama">
+    <a href="#formulir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6"/></svg>Formulir</a>
+    <a href="#alur"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Alur dan template</a>
+  </nav>
+
   <script>
     const GAS_URL = "https://script.google.com/macros/s/AKfycbz4qwtpcKktiiCMB80yqnFrCMUS3luu2zx1TR0NQiB62OrGSeQbO3zzLeWaJgepmutW-g/exec";
     const WA_ADMIN = "6285600724058";
@@ -182,7 +211,16 @@
     const form = $('form'), sections = [...document.querySelectorAll('[data-step]')], stepItems = [...document.querySelectorAll('.steps li')];
     let step = 0, file = null, sending = false;
     const requestId = Date.now().toString(36) + Math.random().toString(36).slice(2, 12);   // mencegah data ganda saat dikirim ulang
-    if (matchMedia('(max-width: 960px)').matches) $('flow').open = false;
+
+    // Tab bawah (smartphone dan tablet); isian tetap tersimpan saat berpindah tab
+    function showTab() {
+      const tab = location.hash === '#alur' ? 'alur' : 'formulir';
+      document.body.dataset.tab = tab;
+      document.querySelectorAll('.tabbar a').forEach(a => a.hash === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    }
+    const openForm = () => { if (location.hash === '#alur') { history.replaceState(null, '', '#formulir'); showTab(); } };
+    window.addEventListener('hashchange', () => { showTab(); if (matchMedia('(max-width: 960px)').matches) window.scrollTo(0, 0); });
+    showTab();
 
     const val = name => (new FormData(form).get(name) || '').toString().trim();
     const longDate = v => new Date(v + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -244,6 +282,12 @@
 
     form.addEventListener('input', e => { if (e.target.name && fieldOf && e.target.name !== 'website') setError(e.target.name, ''); });
     $('mulai').addEventListener('change', () => { $('selesai').min = $('mulai').value; if (!$('selesai').value) $('selesai').value = $('mulai').value; setError('selesai', ''); });
+    // Tab langkah: mundur bebas, maju hanya jika langkah sebelumnya sudah lengkap
+    stepItems.forEach((li, target) => li.querySelector('button').addEventListener('click', () => {
+      if (sending || target === step) return;
+      while (step < target) { if (!validate(step)) return; show(step + 1); }
+      if (step !== target) show(target);
+    }));
     $('back').addEventListener('click', () => show(step - 1));
     form.addEventListener('submit', e => {
       e.preventDefault();
@@ -284,10 +328,10 @@
         if (json.status !== 'success') throw new Error(json.message || 'Permohonan belum terkirim. Coba kembali.');
         fillList($('receipt'), summary());
         $('wa').href = 'https://wa.me/' + WA_ADMIN + '?text=' + encodeURIComponent('Selamat pagi/siang Mbak Hani, saya ' + val('nama') + ' (' + val('nip') + ') telah mengajukan peminjaman fasilitas:\n' + val('detail') + '\nJadwal: ' + period() + '\nMohon konfirmasinya. Terima kasih.');
-        sending = false;
+        sending = false; openForm();
         form.hidden = true; $('done').hidden = false; $('done').querySelector('h2').focus(); window.scrollTo(0, 0);
       } catch (e) {
-        $('alert').textContent = e.message; $('alert').hidden = false;
+        openForm(); $('alert').textContent = e.message; $('alert').hidden = false;
       } finally {
         sending = false;
         $('next').disabled = $('back').disabled = false; $('next').textContent = 'Kirim permohonan';
