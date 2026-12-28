@@ -3,96 +3,180 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dashboard Peminjaman | Pro Version</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
+  <title>Peminjaman Fasilitas | Teknik Geodesi UGM</title>
+  <meta name="theme-color" content="#0f2a56">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
   <style>
-    :root { --primary: #2563eb; --primary-hover: #1d4ed8; --success: #10b981; --danger: #ef4444; --bg-color: #f8fafc; --card-bg: #ffffff; --text-main: #1e293b; --text-muted: #64748b; --border-color: #e2e8f0; }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
-    body { background-color: var(--bg-color); color: var(--text-main); padding: 24px; }
-    .dashboard-container { max-width: 1400px; margin: 0 auto; }
-    
-    .header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-    .header-bar h1 { font-size: 24px; font-weight: 700; }
-    
-    .controls { background: var(--card-bg); padding: 16px 24px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; gap: 20px; align-items: flex-end; margin-bottom: 24px; border: 1px solid var(--border-color); flex-wrap: wrap; }
-    .input-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 200px; }
-    .input-group label { font-size: 13px; font-weight: 600; color: var(--text-muted); }
-    .input-group input, .input-group select, .input-group textarea { padding: 10px 14px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 14px; outline: none; }
-    .action-group { display: flex; align-items: center; gap: 12px; }
-    .last-updated-box { font-size: 13px; color: var(--text-muted); background: #f1f5f9; padding: 10px 16px; border-radius: 8px; font-weight: 500; }
-    
-    .btn { padding: 10px 16px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+    :root { --navy: #0f2a56; --primary: #1f57b8; --primary-soft: #e8effb; --gold: #f4b91f; --success: #0f8a5f; --danger: #c93434; --bg-color: #f3f5f9; --card-bg: #ffffff; --text-main: #14213a; --text-muted: #5b6880; --border-color: #e1e6ef; --radius: 16px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    [hidden] { display: none !important; }
+    body { background: var(--bg-color); color: var(--text-main); font-size: 14px; line-height: 1.5; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid rgba(31,87,184,0.45); outline-offset: 2px; }
+    .ic { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Kerangka dan navigasi */
+    .app { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+    .side { position: sticky; top: 0; height: 100vh; background: var(--navy); color: white; padding: 28px 16px; display: flex; flex-direction: column; gap: 32px; overflow: hidden; }
+    .brand { padding: 0 12px; }
+    .brand b { display: block; font-size: 18px; font-weight: 800; line-height: 1.25; }
+    .brand span { display: block; font-size: 12px; color: #b9c8e4; margin-top: 6px; }
+    .nav { display: flex; flex-direction: column; gap: 6px; }
+    .nav a { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; color: #cfdaf0; text-decoration: none; font-weight: 600; }
+    .nav a:hover { background: rgba(255,255,255,0.07); }
+    .nav a[aria-current] { background: rgba(255,255,255,0.13); color: white; }
+    .nav a[aria-current] .ic { color: var(--gold); }
+    .nav-count { margin-left: auto; background: var(--gold); color: var(--navy); font-size: 12px; font-weight: 800; border-radius: 99px; padding: 1px 8px; }
+    .contour { position: absolute; left: 0; bottom: 0; width: 100%; fill: none; stroke: #7fa0d8; stroke-opacity: 0.28; pointer-events: none; }
+    main { padding: 28px 32px 48px; max-width: 1440px; width: 100%; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    .topbar h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+    .topbar p { color: var(--text-muted); margin-top: 4px; }
+    .action-group { display: flex; align-items: center; gap: 14px; }
+    .last-updated-box { font-size: 12px; color: var(--text-muted); }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border: 1px solid transparent; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.15s, border-color 0.15s; text-decoration: none; white-space: nowrap; }
     .btn-primary { background: var(--primary); color: white; }
-    .btn-outline { background: transparent; border: 1px solid var(--border-color); color: var(--text-main); }
-    .btn-action { background: #eff6ff; color: var(--primary); border: 1px solid #bfdbfe; }
-    .btn-action:hover { background: #dbeafe; }
-    
-    .table-wrapper { background: var(--card-bg); border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); border: 1px solid var(--border-color); }
-    table { width: 100%; border-collapse: collapse; text-align: left; }
-    th { background: #f8fafc; padding: 16px; font-size: 13px; font-weight: 600; color: var(--text-muted); border-bottom: 1px solid var(--border-color); }
-    td { padding: 16px; border-bottom: 1px solid var(--border-color); font-size: 14px; vertical-align: middle; }
-    
-    .badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; display: inline-block; }
-    .badge.menunggu { background: #fef3c7; color: #b45309; }
-    .badge.disetujui { background: #d1fae5; color: #047857; }
-    .badge.ditolak { background: #fee2e2; color: #b91c1c; }
-
-    .pagination { display: flex; justify-content: space-between; align-items: center; padding: 16px; background: white; border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; }
-    .page-info { font-size: 13px; color: var(--text-muted); font-weight: 500; }
-    .page-controls { display: flex; gap: 8px; }
-    .btn-page { padding: 8px 12px; border: 1px solid var(--border-color); background: white; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; }
-    .btn-page:hover:not(:disabled) { background: #f1f5f9; }
-    .btn-page:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    #toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
-    .toast { min-width: 250px; background: white; border-left: 4px solid var(--primary); padding: 16px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); font-size: 14px; animation: slideIn 0.3s forwards; }
-    .toast.success { border-left-color: var(--success); } .toast.error { border-left-color: var(--danger); }
-    @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
-
-    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 1000; justify-content: center; align-items: center; }
-    .modal-content { background: var(--bg-color); width: 98%; max-width: 1400px; height: 95vh; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; }
-    .modal-header { background: white; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); }
-    .workspace { display: flex; flex: 1; overflow: hidden; }
-    .sidebar { width: 350px; background: white; border-right: 1px solid var(--border-color); padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
-    .canvas-area { flex: 1; background: #e2e8f0; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; }
-    .pdf-toolbar { background: white; padding: 10px 20px; border-radius: 20px; margin-bottom: 20px; display: flex; gap: 15px; }
-    .pdf-container { position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.1); background: white; }
-    .drag-item { position: absolute; cursor: move; border: 2px dashed rgba(37,99,235,0.5); padding: 4px; display: none; }
-    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(0,0,0,0.2); border-radius: 50%; border-top-color: currentColor; animation: spin 1s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    /* Rekapitulasi */
-    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .tile { background: white; border: 1px solid var(--border-color); border-radius: 12px; padding: 14px 16px; text-align: left; cursor: pointer; color: var(--text-main); }
-    .tile:hover { border-color: #94a3b8; }
-    .tile.active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-    .tile-label { font-size: 13px; font-weight: 600; color: var(--text-muted); }
-    .tile-value { font-size: 28px; font-weight: 700; margin: 4px 0; }
-    .tile-sub { font-size: 12px; color: var(--text-muted); }
-    .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 24px; }
-    .panel { background: white; border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; }
-    .panel-head { padding: 14px 16px; border-bottom: 1px solid var(--border-color); }
-    .panel-head h2 { font-size: 15px; }
-    .panel-head p { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
-    .panel-list { max-height: 320px; overflow-y: auto; }
-    .panel-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border-color); font-size: 13px; }
-    .panel-row:last-child { border-bottom: none; }
-    .panel-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
-    .panel-side { text-align: right; flex-shrink: 0; }
-    .panel-side .btn { padding: 5px 10px; font-size: 12px; margin-top: 6px; }
-    .muted { font-size: 12px; color: var(--text-muted); }
-    .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .empty { padding: 28px 16px; text-align: center; font-size: 13px; color: var(--text-muted); }
-    .badge.catatan { background: #e2e8f0; color: #334155; }
-    .table-wrapper { overflow-x: auto; }
-    .table-wrapper table { min-width: 860px; }
-    .row-actions { display: flex; gap: 6px; }
-    .row-actions .btn { padding: 6px 10px; font-size: 12px; flex: 1; }
-    tr.busy { opacity: 0.55; }
+    .btn-primary:hover { background: #18479a; }
+    .btn-outline { background: white; border-color: var(--border-color); color: var(--text-main); }
+    .btn-outline:hover { background: #f3f5f9; }
+    .btn-action { background: var(--primary-soft); color: var(--primary); }
+    .btn-action:hover { background: #d8e4f9; }
+    .btn-sm { padding: 7px 12px; font-size: 13px; }
+    .btn-icon { padding: 7px 9px; }
+    .btn-danger { color: var(--danger); }
+    .btn-danger:hover { background: #fdeeee; border-color: #f0c4c4; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     body.unsynced .needs-sync { opacity: 0.45; cursor: progress; }
-    .toast.info { border-left-color: var(--primary); }
+
+    /* Halaman rekapitulasi */
+    .tiles { display: grid; grid-template-columns: 1.6fr 1.6fr 1fr 1fr 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+    .tile { display: flex; flex-direction: column; background: white; border: 1px solid var(--border-color); border-radius: var(--radius); padding: 18px; text-align: left; cursor: pointer; min-height: 138px; transition: border-color 0.15s, transform 0.15s; }
+    .tile:hover { border-color: #9db4dc; transform: translateY(-2px); }
+    .tile-label { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text-muted); font-size: 13px; }
+    .tile-value { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin-top: auto; padding-top: 10px; }
+    .tile-sub { font-size: 12px; color: var(--text-muted); }
+    .tile.wait { background: #fff4d3; border-color: #f3dc98; }
+    .tile.wait .tile-label, .tile.wait .tile-sub { color: #6d5010; }
+    .tile.run { background: var(--primary); border-color: var(--primary); color: white; }
+    .tile.run .tile-label, .tile.run .tile-sub { color: #dfe9fb; }
+    .tile.wait .tile-value, .tile.run .tile-value { font-size: 44px; }
+    .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 18px; }
+    .panel { background: white; border: 1px solid var(--border-color); border-radius: var(--radius); overflow: hidden; }
+    .panel-head { padding: 18px 20px 14px; }
+    .panel-head h2 { font-size: 16px; font-weight: 700; }
+    .panel-head p { font-size: 13px; color: var(--text-muted); }
+    .panel-list { max-height: 372px; overflow-y: auto; border-top: 1px solid var(--border-color); }
+    .panel-row { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border-color); font-size: 13px; }
+    .panel-row:last-child { border-bottom: none; }
+    .panel-row > div:first-child { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+    .panel-row b { font-weight: 700; }
+    .panel-side { text-align: right; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .meter { height: 5px; border-radius: 9px; background: #e4eaf4; margin-top: 8px; overflow: hidden; }
+    .meter i { display: block; height: 100%; background: var(--primary); border-radius: 9px; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .panel-head .chips { margin-top: 12px; }
+    .chip { background: white; border: 1px solid var(--border-color); border-radius: 99px; padding: 7px 14px; font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+    .chip:hover { border-color: #9db4dc; }
+    .chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: white; }
+    .chip span { opacity: 0.75; margin-left: 4px; }
+    .bars { display: flex; align-items: flex-end; gap: 8px; height: 190px; padding: 0 20px 18px; }
+    .bar { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: 12px; color: var(--text-muted); }
+    .bar i { display: block; width: 100%; max-width: 30px; background: var(--primary); border-radius: 4px 4px 0 0; margin: 4px 0 6px; }
+    .bar:hover i { background: var(--navy); }
+    .bar b { color: var(--text-main); font-weight: 600; }
+    .kinds { padding: 4px 20px 22px; display: grid; gap: 18px; }
+    .kinds .kind-top { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; }
+    .kinds .meter { height: 10px; border-radius: 4px; }
+    .kinds .meter i { border-radius: 0 4px 4px 0; }
+
+    /* Halaman permohonan */
+    .controls { display: grid; gap: 14px; margin-bottom: 18px; }
+    .search { position: relative; }
+    .search .ic { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+    .search input { width: 100%; padding: 14px 16px 14px 46px; border: 1px solid var(--border-color); border-radius: 14px; background: white; font-size: 15px; }
+    .table-wrapper { background: white; border: 1px solid var(--border-color); border-radius: var(--radius); overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { padding: 14px 16px; font-size: 13px; font-weight: 600; color: var(--text-muted); background: #f9fafc; border-bottom: 1px solid var(--border-color); }
+    td { padding: 16px; border-bottom: 1px solid var(--border-color); vertical-align: top; overflow-wrap: anywhere; }
+    tbody tr:hover { background: #f9fbfe; }
+    tr.busy { opacity: 0.55; }
+    .name { font-weight: 700; }
+    .muted { font-size: 13px; color: var(--text-muted); }
+    .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .clamp3 { -webkit-line-clamp: 3; }
+    .empty { padding: 48px 20px; text-align: center; color: var(--text-muted); }
+    .row-actions { display: flex; gap: 6px; }
+    .badge { padding: 4px 11px; border-radius: 99px; font-size: 12px; font-weight: 700; display: inline-block; margin-bottom: 4px; }
+    .badge.menunggu { background: #fff0c2; color: #76540a; }
+    .badge.disetujui { background: #d9f3e7; color: #0b6446; }
+    .badge.ditolak { background: #fbe0e0; color: #9c2323; }
+    .badge.catatan { background: #e6eaf1; color: #3b475d; border-radius: 10px; }
+    .pagination { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; }
+    .page-info { font-size: 13px; color: var(--text-muted); }
+    .page-controls { display: flex; gap: 8px; }
+
+    /* Notifikasi, modal, dan workspace PDF */
+    #toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; max-width: min(380px, calc(100vw - 32px)); }
+    .toast { min-width: 250px; background: white; border: 1px solid var(--border-color); padding: 14px 16px; border-radius: 12px; box-shadow: 0 12px 30px rgba(15,42,86,0.18); animation: slideIn 0.25s; }
+    .toast.success .ic { color: var(--success); } .toast.error .ic { color: var(--danger); } .toast.info .ic { color: var(--primary); }
+    @keyframes slideIn { from { transform: translateY(16px); opacity: 0; } }
+    .input-group { display: flex; flex-direction: column; gap: 6px; }
+    .input-group label { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+    .input-group input, .input-group textarea { padding: 11px 14px; border: 1px solid var(--border-color); border-radius: 10px; }
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15,42,86,0.55); z-index: 1000; justify-content: center; align-items: center; }
+    .modal-content { background: var(--bg-color); width: 98%; max-width: 1400px; height: 95vh; border-radius: var(--radius); display: flex; flex-direction: column; overflow: hidden; }
+    .modal-header { background: white; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); }
+    .workspace { display: flex; flex: 1; overflow: hidden; }
+    .sidebar { width: 350px; background: white; border-right: 1px solid var(--border-color); padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+    .canvas-area { flex: 1; background: #e1e6ef; padding: 24px; overflow: auto; display: flex; flex-direction: column; align-items: center; }
+    .pdf-toolbar { background: white; padding: 8px 16px; border-radius: 99px; margin-bottom: 20px; display: flex; align-items: center; gap: 15px; }
+    .pdf-container { position: relative; flex-shrink: 0; box-shadow: 0 10px 30px rgba(15,42,86,0.12); background: white; }
+    .drag-item { position: absolute; cursor: move; border: 2px dashed rgba(31,87,184,0.6); padding: 4px; display: none; }
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(120,135,160,0.35); border-radius: 50%; border-top-color: currentColor; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 1380px) {
+      .app { grid-template-columns: 216px minmax(0, 1fr); }
+      main { padding: 24px 24px 48px; }
+      .tiles { grid-template-columns: repeat(4, 1fr); }
+      .tile.wait, .tile.run { grid-column: span 2; }
+    }
+    @media (max-width: 900px) {
+      .app { display: block; }
+      .side { position: fixed; inset: auto 0 0 0; height: auto; z-index: 500; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+      .brand, .contour { display: none; }
+      .nav { flex-direction: row; }
+      .nav a { flex: 1; justify-content: center; padding: 11px 8px; gap: 8px; }
+      .nav-count { margin-left: 0; }
+      main { padding: 20px 16px 104px; }
+      .topbar h1 { font-size: 22px; }
+      .panels { grid-template-columns: minmax(0, 1fr); }
+      .panel-list { max-height: 420px; }
+      .controls .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 3px 16px; }
+      #toast-container { bottom: 84px; right: 16px; }
+      thead { display: none; }
+      table, tbody, tr, td { display: block; }
+      tbody tr { padding: 16px; border-bottom: 1px solid var(--border-color); }
+      td { padding: 0 0 10px; border: none; }
+      td.no { display: none; }
+      td:last-child { padding-bottom: 0; }
+      .row-actions .btn:first-child { flex: 1; }
+      .row-actions .btn-icon { padding: 10px 14px; }
+      .workspace { flex-direction: column; overflow-y: auto; }
+      .sidebar { width: 100%; overflow: visible; border-right: none; }
+      .canvas-area { flex: none; align-items: flex-start; }
+    }
+    @media (max-width: 480px) {
+      .tiles { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .tile.wait, .tile.run { grid-column: auto; }
+      .tile { min-height: 124px; padding: 14px; }
+      .bars { gap: 4px; padding: 0 12px 16px; }
+      .bar { font-size: 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .tile, .toast { transition: none; animation: none; } }
   </style>
 
   <!-- pdf.js dan pdf-lib dimuat hanya saat workspace PDF dibuka (lihat loadPdfLibs) -->
@@ -100,76 +184,94 @@
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 </head>
 <body>
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-run" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></symbol>
+    <symbol id="i-cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h14v12l-6 6H5zM13 21v-6h6M9 8h6M9 12h3"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></symbol>
+  </svg>
 
-  <div class="dashboard-container">
-    <div class="header-bar">
-      <h1>Dashboard Peminjaman Fasilitas</h1>
-    </div>
+  <div class="app">
+    <aside class="side">
+      <div class="brand"><b>Peminjaman Fasilitas</b><span>Departemen Teknik Geodesi FT UGM</span></div>
+      <nav class="nav" aria-label="Menu utama">
+        <a href="#rekap" data-page="rekap"><svg class="ic"><use href="#i-grid"/></svg>Rekapitulasi</a>
+        <a href="#permohonan" data-page="permohonan"><svg class="ic"><use href="#i-list"/></svg>Permohonan <span class="nav-count" id="navCount" title="Butuh approval" hidden></span></a>
+      </nav>
+      <svg class="contour" viewBox="0 0 248 240" aria-hidden="true"><path d="M-10 210C40 150 70 190 120 160S210 90 260 120M-10 185C35 120 75 165 118 132S205 60 260 88M-10 158C30 95 78 138 114 106S200 32 260 58M-10 235C50 185 80 215 130 190S215 125 260 150M40 245C80 225 110 235 150 215S225 165 260 180"/></svg>
+    </aside>
 
-    <section aria-label="Rekapitulasi peminjaman">
-      <div class="tiles" id="tiles"></div>
-      <div class="panels">
-        <div class="panel">
-          <div class="panel-head"><h2>Sedang Berjalan</h2><p id="runningInfo">Memuat data...</p></div>
-          <div class="panel-list" id="runningList"></div>
+    <main>
+      <header class="topbar">
+        <div><h1 id="pageTitle">Rekapitulasi</h1><p id="pageDesc"></p></div>
+        <div class="action-group">
+          <div class="last-updated-box">Diperbarui: <span id="lastUpdated">belum</span></div>
+          <button class="btn btn-outline" onclick="loadData()" id="btnRefresh">Segarkan Data</button>
         </div>
-        <div class="panel">
-          <div class="panel-head"><h2>Butuh Approval</h2><p id="waitingInfo">Memuat data...</p></div>
-          <div class="panel-list" id="waitingList"></div>
-        </div>
-      </div>
-    </section>
+      </header>
 
-    <div class="controls">
-      <div class="input-group" style="flex: 2;">
-        <label>Pencarian</label>
-        <input type="text" id="searchBox" placeholder="Cari Nama, Fasilitas..." oninput="debounceSearch()">
-      </div>
-      <div class="input-group">
-        <label>Filter Status</label>
-        <select id="statusFilter" onchange="filterData()">
-          <option value="ALL">Semua Status</option>
-          <option value="menunggu">Butuh Approval (Menunggu)</option>
-          <option value="berjalan">Sedang Berjalan</option>
-          <option value="akan">Akan Datang</option>
-          <option value="selesai">Selesai</option>
-          <option value="setuju">Semua yang Disetujui</option>
-          <option value="ditolak">Ditolak</option>
-          <option value="catatan">Status Catatan Khusus</option>
-        </select>
-      </div>
-      <div class="action-group">
-        <div class="last-updated-box" id="lastUpdated">Belum diperbarui</div>
-        <button class="btn btn-primary" onclick="loadData()" id="btnRefresh">Segarkan Data</button>
-      </div>
-    </div>
-
-    <div class="table-wrapper">
-      <table>
-        <thead>
-          <tr>
-            <th width="4%">No</th>
-            <th width="20%">Identitas Peminjam</th>
-            <th width="23%">Detail Peminjaman</th>
-            <th width="12%">Surat PDF</th>
-            <th width="10%">Status</th>
-            <th width="16%">Keputusan</th>
-            <th width="15%">Aksi</th>
-          </tr>
-        </thead>
-        <tbody id="tableBody">
-          <tr><td colspan="7" style="text-align: center; padding: 40px;">Memuat data...</td></tr>
-        </tbody>
-      </table>
-      
-      <div class="pagination">
-        <div class="page-info" id="pageInfo">Menampilkan 0 - 0 dari 0 data</div>
-        <div class="page-controls">
-          <button class="btn-page" id="btnPrev" onclick="changePageData(-1)">Sebelumnya</button>
-          <button class="btn-page" id="btnNext" onclick="changePageData(1)">Selanjutnya</button>
+      <!-- HALAMAN 1: REKAPITULASI -->
+      <section id="page-rekap">
+        <div class="tiles" id="tiles"></div>
+        <div class="panels">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Butuh approval</h2><p id="waitingInfo">Memuat data...</p>
+              <div class="chips" id="waitingTabs"></div>
+            </div>
+            <div class="panel-list" id="waitingList"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>Sedang berjalan</h2><p id="runningInfo">Memuat data...</p></div>
+            <div class="panel-list" id="runningList"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>Peminjaman per bulan</h2><p>Jumlah permohonan menurut tanggal mulai, 12 bulan terakhir</p></div>
+            <div class="bars" id="monthBars"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>Jenis fasilitas</h2><p>Jumlah permohonan, 12 bulan terakhir</p></div>
+            <div class="kinds" id="kindBars"></div>
+          </div>
         </div>
-      </div>
-    </div>
+      </section>
+
+      <!-- HALAMAN 2: PERMOHONAN -->
+      <section id="page-permohonan" hidden>
+        <div class="controls">
+          <div class="search">
+            <svg class="ic"><use href="#i-search"/></svg>
+            <input type="search" id="searchBox" aria-label="Cari permohonan" placeholder="Cari nama, NIM, fasilitas, atau tanggal" oninput="debounceSearch()">
+          </div>
+          <div class="chips" id="filterChips" role="group" aria-label="Filter status"></div>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th width="4%">No</th><th width="20%">Peminjam</th><th>Fasilitas dan jadwal</th><th width="19%">Status dan keputusan</th><th width="250">Aksi</th></tr>
+            </thead>
+            <tbody id="tableBody"><tr><td colspan="5" class="empty">Memuat data...</td></tr></tbody>
+          </table>
+          <div class="pagination">
+            <div class="page-info" id="pageInfo"></div>
+            <div class="page-controls">
+              <button class="btn btn-outline btn-sm" id="btnPrev" onclick="changePageData(-1)">Sebelumnya</button>
+              <button class="btn btn-outline btn-sm" id="btnNext" onclick="changePageData(1)">Selanjutnya</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
 
   <div id="toast-container"></div>
@@ -178,7 +280,7 @@
   <div class="modal-overlay" id="emailModal">
     <div style="background:white; width:90%; max-width:550px; border-radius:12px; padding:24px; display:flex; flex-direction:column; gap:16px;">
       <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:12px;">
-        <h3 style="font-size:18px;">Edit & Kirim Email Notifikasi</h3>
+        <h3 style="font-size:18px;">Kirim Email Notifikasi</h3>
         <button onclick="closeEmailModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:#64748b;">✕</button>
       </div>
       
@@ -197,7 +299,7 @@
       
       <div style="display:flex; gap:12px; margin-top: 10px;">
         <button class="btn btn-outline" style="flex:1;" onclick="closeEmailModal()">Batal</button>
-        <button class="btn btn-primary" style="flex:1;" id="btnSendEmailConfirm" onclick="sendEmailConfirm()">✉️ Kirim Email</button>
+        <button class="btn btn-primary" style="flex:1;" id="btnSendEmailConfirm" onclick="sendEmailConfirm()">Kirim Email</button>
       </div>
     </div>
   </div>
@@ -206,7 +308,7 @@
   <div class="modal-overlay" id="pdfModal">
     <div class="modal-content">
       <div class="modal-header">
-        <h3>Workspace Validasi & Tanda Tangan</h3>
+        <h3>Tinjau dan Tanda Tangani Surat</h3>
         <button class="btn btn-outline" style="padding: 4px 10px; border:none; font-size:18px;" onclick="closeModal()">✕</button>
       </div>
       <div class="workspace">
@@ -214,7 +316,7 @@
           
           <div class="tool-card" style="border: 1px solid #e2e8f0; padding:16px; border-radius:12px; background: #f8fafc;">
             <h4 style="font-size:14px; margin-bottom:10px; color:#1e293b;">1. Muat Surat Pemohon</h4>
-            <button id="btnFetchPdf" class="btn btn-action" style="width:100%; border:1px solid #2563eb;" onclick="fetchPdfForWorkspace()">📥 Tarik Dokumen PDF</button>
+            <button id="btnFetchPdf" class="btn btn-action" style="width:100%; border:1px solid #2563eb;" onclick="fetchPdfForWorkspace()">Tarik Dokumen PDF</button>
           </div>
 
           <div class="tool-card" style="border: 1px solid #e2e8f0; padding:16px; border-radius:12px;">
@@ -240,7 +342,7 @@
             </select>
           </div>
           <div class="tool-card">
-            <button class="btn btn-primary" style="width: 100%;" onclick="saveDocument()" id="btnSaveDoc">💾 Simpan PDF</button>
+            <button class="btn btn-primary" style="width: 100%;" onclick="saveDocument()" id="btnSaveDoc">Simpan PDF</button>
           </div>
         </div>
 
@@ -279,6 +381,7 @@
       rawText: '', synced: false, lastSync: 0, syncSeq: 0, jobs: 0, jobVersion: 0, pdfToken: 0, renderTask: null, signatures: new Map()
     };
     const $ = id => document.getElementById(id);
+    const ic = name => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
     // ---------- KOMUNIKASI SERVER ----------
@@ -336,7 +439,7 @@
       } catch (err) {
         if (seq === state.syncSeq) {
           showToast("Gagal memuat data: " + err.message, "error");
-          if (!allDataGlobal.length) $('tableBody').innerHTML = '<tr><td colspan="7" class="empty">Data gagal dimuat. Klik "Segarkan Data".</td></tr>';
+          if (!allDataGlobal.length) $('tableBody').innerHTML = '<tr><td colspan="5" class="empty">Data gagal dimuat. Klik "Segarkan Data".</td></tr>';
         }
       } finally {
         if (seq === state.syncSeq) { btn.innerHTML = 'Segarkan Data'; btn.disabled = false; }
@@ -420,79 +523,142 @@
     // ---------- REKAPITULASI ----------
     const facilityOf = item => item.detailFasilitas && item.detailFasilitas !== '-' ? item.detailFasilitas : item.jenisFasilitas;
 
+    const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    function periodOf(d) {
+      if (!d._start) return esc(d.tglMulai + ' s/d ' + d.tglSelesai);
+      const a = dateFormat.format(d._start), b = dateFormat.format(d._end);
+      return a === b ? a : `${a} – ${b}`;
+    }
+
+    const FILTERS = [
+      ['ALL', 'Semua'], ['menunggu', 'Butuh approval'], ['berjalan', 'Sedang berjalan'], ['akan', 'Akan datang'],
+      ['selesai', 'Selesai'], ['ditolak', 'Ditolak'], ['catatan', 'Catatan khusus']
+    ];
+    let activeFilter = 'ALL', waitingTab = 'semua';
+    const isPast = d => d._end && d._end < today();
+    const waitingKind = d => !d.keputusan ? 'baru' : /revisi/i.test(d.keputusan) ? 'revisi' : 'lain';
+
     function renderRekap() {
       const now = today();
-      const count = { menunggu: 0, setuju: 0, ditolak: 0, catatan: 0, akan: 0, berjalan: 0, selesai: 0 };
-      const running = [], waiting = [];
+      const count = { ALL: allDataGlobal.length, menunggu: 0, setuju: 0, ditolak: 0, catatan: 0, akan: 0, berjalan: 0, selesai: 0 };
+      const running = [];
       allDataGlobal.forEach(d => {
         count[d._group]++;
         if (d._phase) count[d._phase]++;
         if (d._phase === 'berjalan') running.push(d);
-        if (d._group === 'menunggu') waiting.push(d);
       });
-      const isPast = d => d._end && d._end < now;
+      const waiting = allDataGlobal.filter(d => d._group === 'menunggu');
       const late = waiting.filter(isPast).length;
-      const endToday = running.filter(d => dayDiff(d._end, now) === 0).length;
-      const active = $('statusFilter').value;
+      const endSoon = running.filter(d => dayDiff(d._end, now) <= 3).length;
+
+      $('navCount').hidden = !count.menunggu;
+      $('navCount').innerText = count.menunggu;
+      $('filterChips').innerHTML = FILTERS.map(([key, label]) =>
+        `<button class="chip" aria-pressed="${activeFilter === key}" onclick="setFilter('${key}')">${label}<span>${count[key]}</span></button>`).join('');
 
       $('tiles').innerHTML = [
-        ['berjalan', 'Sedang berjalan', endToday ? `${endToday} berakhir hari ini` : 'Disetujui, dalam masa pinjam'],
-        ['menunggu', 'Butuh approval', `${waiting.length - late} jadwal aktif, ${late} jadwal lewat`],
-        ['akan', 'Akan datang', 'Disetujui, belum mulai'],
-        ['catatan', 'Catatan khusus', 'Status berisi catatan admin'],
-        ['selesai', 'Selesai', 'Masa pinjam berakhir'],
-        ['ditolak', 'Ditolak', `Dari total ${allDataGlobal.length} permohonan`]
-      ].map(([key, label, sub]) => `
-        <button class="tile ${active === key ? 'active' : ''}" aria-pressed="${active === key}" onclick="setFilter('${key}')">
-          <div class="tile-label">${label}</div><div class="tile-value">${count[key]}</div><div class="tile-sub">${sub}</div>
+        ['menunggu', 'Butuh approval', 'clock', `${waiting.length - late} jadwal aktif, ${late} jadwal sudah lewat`, 'wait'],
+        ['berjalan', 'Sedang berjalan', 'run', endSoon ? `${endSoon} berakhir dalam 3 hari` : 'Dalam masa pinjam', 'run'],
+        ['akan', 'Akan datang', 'calendar', 'Belum mulai', ''],
+        ['selesai', 'Selesai', 'check', 'Masa pinjam berakhir', ''],
+        ['ditolak', 'Ditolak', 'cross', `Dari ${count.ALL} permohonan`, ''],
+        ['catatan', 'Catatan khusus', 'note', 'Perlu dicek manual', '']
+      ].map(([key, label, icon, sub, cls]) => `
+        <button class="tile ${cls}" onclick="openFiltered('${key}')">
+          <span class="tile-label">${ic(icon)}${label}</span><span class="tile-value">${count[key]}</span><span class="tile-sub">${sub}</span>
         </button>`).join('');
 
+      renderWaiting(waiting);
+
       running.sort((a, b) => a._end - b._end);
-      $('runningInfo').innerText = running.length ? 'Diurutkan dari yang paling cepat berakhir.' : 'Per hari ini.';
+      $('runningInfo').innerText = 'Diurutkan dari yang paling cepat berakhir';
       $('runningList').innerHTML = running.map(d => {
-        const left = dayDiff(d._end, now);
-        return panelRow(d, left === 0 ? 'Berakhir hari ini' : `Sisa ${left} hari`, '');
+        const left = dayDiff(d._end, now), total = dayDiff(d._end, d._start) + 1;
+        const used = Math.round((total - left) / total * 100);
+        return panelRow(d, left === 0 ? 'Berakhir hari ini' : `Sisa ${left} hari`, `<div class="meter" title="${used}% masa pinjam telah berjalan"><i style="width:${used}%"></i></div>`, '');
       }).join('') || '<div class="empty">Tidak ada peminjaman yang sedang berjalan.</div>';
 
-      // Jadwal yang masih dapat dilayani tampil lebih dahulu, kemudian jadwal lewat dari yang terbaru.
-      waiting.sort((a, b) => isPast(a) - isPast(b) || (isPast(a) ? b._end - a._end : a._start - b._start));
-      const unreviewed = waiting.filter(d => !d.keputusan).length;
-      const revision = waiting.filter(d => /revisi/i.test(d.keputusan)).length;
-      $('waitingInfo').innerText = `${unreviewed} belum ada keputusan, ${revision} menunggu revisi, ${waiting.length - unreviewed - revision} dengan keputusan lain.`;
-      $('waitingList').innerHTML = waiting.map(d => {
-        const start = d._start ? dayDiff(d._start, now) : null;
-        const label = isPast(d) ? `Lewat ${dayDiff(now, d._end)} hari` : start === null ? 'Tanggal tidak terbaca' : start > 0 ? `Mulai ${start} hari lagi` : 'Jadwal hari ini';
-        return panelRow(d, label, `<button class="btn btn-action needs-sync" ${d._busy ? 'disabled' : ''} onclick="openWorkspace(${d.rowIndex})">Tinjau</button>`);
-      }).join('') || '<div class="empty">Tidak ada permohonan yang menunggu approval.</div>';
+      renderCharts(now);
     }
 
-    function panelRow(d, label, action) {
+    function renderWaiting(waiting) {
+      const kinds = { semua: waiting.length, baru: 0, revisi: 0, lain: 0 };
+      waiting.forEach(d => kinds[waitingKind(d)]++);
+      $('waitingInfo').innerText = 'Jadwal terdekat tampil lebih dahulu';
+      $('waitingTabs').innerHTML = [['semua', 'Semua'], ['baru', 'Belum diputuskan'], ['revisi', 'Revisi'], ['lain', 'Lainnya']].map(([key, label]) =>
+        `<button class="chip" aria-pressed="${waitingTab === key}" onclick="waitingTab='${key}'; renderRekap()">${label}<span>${kinds[key]}</span></button>`).join('');
+      const list = waiting.filter(d => waitingTab === 'semua' || waitingKind(d) === waitingTab);
+      // Jadwal yang masih dapat dilayani lebih dahulu, kemudian jadwal lewat dari yang terbaru.
+      list.sort((a, b) => isPast(a) - isPast(b) || (isPast(a) ? b._end - a._end : a._start - b._start));
+      const now = today();
+      $('waitingList').innerHTML = list.map(d => {
+        const start = d._start ? dayDiff(d._start, now) : null;
+        const label = isPast(d) ? `Lewat ${dayDiff(now, d._end)} hari` : start === null ? 'Tanggal tidak terbaca' : start > 0 ? `Mulai ${start} hari lagi` : 'Jadwal hari ini';
+        return panelRow(d, label, d.keputusan ? `<div class="muted clamp">Keputusan: ${esc(d.keputusan)}</div>` : '',
+          `<button class="btn btn-action btn-sm needs-sync" ${d._busy ? 'disabled' : ''} onclick="openWorkspace(${d.rowIndex})">Tinjau</button>`);
+      }).join('') || '<div class="empty">Tidak ada permohonan pada kategori ini.</div>';
+    }
+
+    function panelRow(d, label, extra, action) {
       return `
         <div class="panel-row">
           <div>
             <b>${esc(d.nama || '-')}</b>
             <div class="clamp" title="${esc(facilityOf(d))}">${esc(facilityOf(d))}</div>
-            <div class="muted">${esc(d.tglMulai)} s/d ${esc(d.tglSelesai)}</div>
-            ${d._group === 'menunggu' && d.keputusan ? `<div class="muted clamp">Keputusan: ${esc(d.keputusan)}</div>` : ''}
+            <div class="muted">${periodOf(d)}</div>${extra}
           </div>
-          <div class="panel-side"><b>${label}</b><br>${action}</div>
+          <div class="panel-side"><b>${label}</b>${action}</div>
         </div>`;
     }
 
-    function setFilter(key) {
-      const select = $('statusFilter');
-      select.value = select.value === key ? 'ALL' : key;
-      filterData();
+    function renderCharts(now) {
+      const months = Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 11 + i, 1));
+      const totals = months.map(() => 0), kinds = { 'Laboratorium': 0, 'Sarana prasarana': 0, 'Kombinasi keduanya': 0 };
+      allDataGlobal.forEach(d => {
+        if (!d._start) return;
+        const i = 11 - ((now.getFullYear() - d._start.getFullYear()) * 12 + now.getMonth() - d._start.getMonth());
+        if (i < 0 || i > 11) return;
+        totals[i]++;
+        const kind = String(d.jenisFasilitas);
+        kinds[/kombinasi/i.test(kind) ? 'Kombinasi keduanya' : /^lab/i.test(kind) ? 'Laboratorium' : 'Sarana prasarana']++;
+      });
+      const max = Math.max(1, ...totals);
+      $('monthBars').innerHTML = months.map((m, i) => `
+        <div class="bar" title="${m.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}: ${totals[i]} permohonan">
+          <b>${totals[i]}</b><i style="height:${Math.round(totals[i] / max * 125)}px"></i>${m.toLocaleDateString('id-ID', { month: 'short' })}
+        </div>`).join('');
+      const sum = Object.values(kinds).reduce((a, b) => a + b, 0) || 1;
+      $('kindBars').innerHTML = Object.entries(kinds).map(([label, n]) => `
+        <div><div class="kind-top"><span>${label}</span><span>${n} (${Math.round(n / sum * 100)}%)</span></div>
+        <div class="meter"><i style="width:${n / sum * 100}%"></i></div></div>`).join('');
     }
+
+    // ---------- NAVIGASI ----------
+    const PAGES = {
+      rekap: ['Rekapitulasi', () => new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })],
+      permohonan: ['Permohonan', () => 'Cari, tinjau, dan proses permohonan peminjaman']
+    };
+    function route() {
+      const page = location.hash === '#permohonan' ? 'permohonan' : 'rekap';
+      Object.keys(PAGES).forEach(key => { $('page-' + key).hidden = key !== page; });
+      document.querySelectorAll('.nav a').forEach(a => a.dataset.page === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+      $('pageTitle').innerText = PAGES[page][0];
+      $('pageDesc').innerText = PAGES[page][1]();
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener('hashchange', route);
+    route();
+
+    function setFilter(key) { activeFilter = key; filterData(); }
+    function openFiltered(key) { $('searchBox').value = ''; setFilter(key); location.hash = 'permohonan'; }
 
     // ---------- TABEL ----------
     function debounceSearch() { clearTimeout(state.searchTimeout); state.searchTimeout = setTimeout(filterData, 200); }
 
     function filterData(keepPage) {
       const query = $('searchBox').value.trim().toLowerCase();
-      const filter = $('statusFilter').value;
       filteredDataGlobal = allDataGlobal.filter(d =>
-        (filter === 'ALL' || d._group === filter || d._phase === filter) && d._search.includes(query));
+        (activeFilter === 'ALL' || d._group === activeFilter || d._phase === activeFilter) && d._search.includes(query));
       if (keepPage !== true) {
         currentPage = 1;
         renderRekap();
@@ -506,44 +672,50 @@
       const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
       renderTable(filteredDataGlobal.slice(startIndex, startIndex + ITEMS_PER_PAGE), startIndex);
       const endItem = Math.min(currentPage * ITEMS_PER_PAGE, filteredDataGlobal.length);
-      $('pageInfo').innerText = `Menampilkan ${filteredDataGlobal.length ? startIndex + 1 : 0} - ${endItem} dari ${filteredDataGlobal.length} data`;
+      $('pageInfo').innerText = `${filteredDataGlobal.length ? startIndex + 1 : 0}–${endItem} dari ${filteredDataGlobal.length} permohonan`;
       $('btnPrev').disabled = currentPage === 1;
       $('btnNext').disabled = currentPage === totalPages;
     }
 
-    function changePageData(direction) { currentPage += direction; displayCurrentPage(); }
+    function changePageData(direction) { currentPage += direction; displayCurrentPage(); window.scrollTo(0, 0); }
 
     function renderTable(data, startIndex) {
       const badges = { menunggu: 'menunggu', setuju: 'disetujui', ditolak: 'ditolak', catatan: 'catatan' };
+      const phases = { berjalan: 'Sedang berjalan', akan: 'Akan datang', selesai: 'Masa pinjam berakhir' };
       $('tableBody').innerHTML = data.map((item, i) => {
         const surat = String(item.suratUrl || '');
         const isSigned = surat.includes("1KJ658U0IIREnaBJgBuu4EP2J2lLr-cBd") || surat.includes("Signed");
         const pdfHtml = /^https?:/i.test(surat)
-          ? `<a href="${esc(surat)}" target="_blank" rel="noopener" class="btn btn-outline" style="padding:4px 8px; font-size:12px; text-decoration:none;">📄 ${isSigned ? 'PDF (Telah TTD)' : 'PDF (Asli)'}</a>`
-          : '<span class="muted">Tanpa Surat</span>';
+          ? `<a href="${esc(surat)}" target="_blank" rel="noopener" class="btn btn-outline btn-icon" title="${isSigned ? 'Buka surat (telah TTD)' : 'Buka surat asli'}" aria-label="Buka surat">${ic('file')}</a>` : '';
+        // Keputusan yang hanya mengulang status tidak ditampilkan dua kali.
+        const note = item._group === 'setuju' && /^disetujui$/i.test(String(item.keputusan).trim()) ? '' : item.keputusan;
         const off = item._busy ? 'disabled' : '';
         return `
           <tr class="${item._busy ? 'busy' : ''}">
-            <td><b>${startIndex + i + 1}</b></td>
+            <td class="no muted">${startIndex + i + 1}</td>
             <td>
-              <div style="font-weight: 600; color: var(--primary);">${esc(item.nama || '-')}</div>
-              <div class="muted">NIP/NIM: ${esc(item.nip || '-')}</div>
-              <div class="muted">📞 ${esc(item.noHp || '-')}</div>
+              <div class="name">${esc(item.nama || '-')}</div>
+              <div class="muted">${esc(item.nip || '-')}</div>
+              <div class="muted">${esc(item.noHp || '-')}</div>
             </td>
             <td>
-              <div style="font-weight: 500;">${esc(facilityOf(item))}</div>
-              <div class="muted">📅 ${esc(item.tglMulai)} s/d ${esc(item.tglSelesai)}</div>
+              <div class="clamp clamp3" title="${esc(facilityOf(item))}">${esc(facilityOf(item))}</div>
+              <div class="muted">${periodOf(item)}</div>
             </td>
-            <td>${pdfHtml}</td>
-            <td><span class="badge ${badges[item._group]}">${esc(item.statusOption || 'Menunggu')}</span></td>
-            <td>${item.keputusan ? `<div class="clamp" style="font-size:12px; font-weight:500;" title="${esc(item.keputusan)}">📝 ${esc(item.keputusan)}</div>` : '<span class="muted">Belum ada</span>'}</td>
+            <td>
+              <span class="badge ${badges[item._group]}">${esc(item.statusOption || 'Menunggu')}</span>
+              <div class="muted">${phases[item._phase] || (item._group === 'menunggu' && isPast(item) ? 'Jadwal sudah lewat' : '')}</div>
+              ${isSigned ? '<div class="muted">Surat telah TTD</div>' : surat ? '' : '<div class="muted">Tanpa surat</div>'}
+              ${note ? `<div class="muted clamp clamp3" title="${esc(note)}">Keputusan: ${esc(note)}</div>` : ''}
+            </td>
             <td><div class="row-actions">
-              <button class="btn btn-action needs-sync" ${off} onclick="openEmailModal(${item.rowIndex})" title="Email" aria-label="Email">✉️</button>
-              <button class="btn btn-outline needs-sync" ${off} onclick="openWorkspace(${item.rowIndex})" title="TTD PDF" aria-label="TTD PDF">✍️</button>
-              <button class="btn btn-outline needs-sync" ${off} style="color:var(--danger); border-color:var(--danger);" onclick="deleteRowAction(${item.rowIndex})" title="Hapus Permanen" aria-label="Hapus Permanen">🗑️</button>
+              <button class="btn btn-action btn-sm needs-sync" ${off} onclick="openWorkspace(${item.rowIndex})" title="Tinjau, tanda tangani, dan tetapkan status">${ic('pen')}Tinjau</button>
+              ${pdfHtml}
+              <button class="btn btn-outline btn-icon needs-sync" ${off} onclick="openEmailModal(${item.rowIndex})" title="Kirim email" aria-label="Kirim email">${ic('mail')}</button>
+              <button class="btn btn-outline btn-icon btn-danger needs-sync" ${off} onclick="deleteRowAction(${item.rowIndex})" title="Hapus permanen" aria-label="Hapus permanen">${ic('trash')}</button>
             </div></td>
           </tr>`;
-      }).join('') || '<tr><td colspan="7" class="empty">Tidak ada data.</td></tr>';
+      }).join('') || '<tr><td colspan="5" class="empty">Tidak ada permohonan yang cocok. Ubah kata kunci atau filter.</td></tr>';
     }
 
     // ---------- HAPUS ----------
@@ -658,12 +830,12 @@
         $('placeholderText').style.display = 'none';
         $('pdfCanvas').style.display = 'block';
         await renderPdfPage(1);
-        btn.innerHTML = '✅ Dokumen Dimuat';
+        btn.innerHTML = 'Dokumen Dimuat';
       } catch (err) {
         if (token !== state.pdfToken) return;
         showToast(err.message, "error");
         $('placeholderText').innerText = 'Dokumen gagal dimuat. Klik "Tarik Ulang PDF".';
-        btn.innerHTML = '📥 Tarik Ulang PDF'; btn.disabled = false;
+        btn.innerHTML = 'Tarik Ulang PDF'; btn.disabled = false;
       }
     }
 
@@ -790,14 +962,14 @@
       } catch (e) { 
         showToast(e.message, "error"); 
       } finally { 
-        btn.innerHTML = `💾 Simpan PDF`; 
+        btn.innerHTML = `Simpan PDF`; 
         btn.disabled = false; 
       }
     }
 
     function showToast(msg, type = "success", { sticky = false, spinner = false, retry = null } = {}) {
       const toast = document.createElement('div'); toast.className = `toast ${type}`;
-      const icon = spinner ? '<span class="spinner"></span>' : { success: '✅', error: '⚠️', info: 'ℹ️' }[type];
+      const icon = spinner ? '<span class="spinner"></span>' : ic({ success: 'check', error: 'cross', info: 'info' }[type]);
       toast.innerHTML = `<div style="display:flex; gap:10px; align-items:center;"><span>${icon}</span><span style="flex:1;">${esc(msg)}</span></div>`;
       const addButton = (label, action) => {
         const b = document.createElement('button');
