@@ -51,6 +51,16 @@
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     body.unsynced .needs-sync { opacity: 0.45; cursor: progress; }
 
+    /* Login admin */
+    .login { position: fixed; inset: 0; z-index: 2000; background: var(--navy); display: grid; place-items: center; padding: 20px; overflow: auto; }
+    .login-card { background: white; border-radius: 20px; padding: 36px; width: 100%; max-width: 420px; }
+    .login-card h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
+    .login-card p { color: var(--text-muted); margin: 8px 0 22px; }
+    .login-card input { font-size: 16px; min-height: 50px; width: 100%; }
+    .login-card .btn { width: 100%; min-height: 48px; margin-top: 14px; }
+    .login-card .login-msg { margin: 14px 0 0; font-size: 13px; font-weight: 600; color: var(--danger); }
+    #loginCode { letter-spacing: 0.3em; font-weight: 700; }
+
     /* Halaman rekapitulasi */
     .tiles { display: grid; grid-template-columns: 1.6fr 1.6fr 1fr 1fr 1fr 1fr; gap: 14px; margin-bottom: 18px; }
     .tile { display: flex; flex-direction: column; background: white; border: 1px solid var(--border-color); border-radius: var(--radius); padding: 18px; text-align: left; cursor: pointer; min-height: 138px; transition: border-color 0.15s, transform 0.15s; }
@@ -201,7 +211,25 @@
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></symbol>
   </svg>
 
-  <div class="app">
+  <div class="login" id="login" hidden>
+    <div class="login-card">
+      <h1>Dashboard Peminjaman Fasilitas</h1>
+      <form id="emailForm">
+        <p>Masuk dengan akun UGM yang terdaftar sebagai admin. Kode masuk akan dikirim ke email tersebut.</p>
+        <div class="input-group"><label for="loginEmail">Email admin</label><input id="loginEmail" type="email" autocomplete="username" placeholder="nama@ugm.ac.id" required></div>
+        <button class="btn btn-primary" id="btnAskCode">Kirim kode</button>
+      </form>
+      <form id="codeForm" hidden>
+        <p id="codeInfo"></p>
+        <div class="input-group"><label for="loginCode">Kode 6 angka</label><input id="loginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></div>
+        <button class="btn btn-primary" id="btnVerify">Masuk</button>
+        <button class="btn btn-outline" type="button" onclick="showEmailStep()">Ganti email atau kirim ulang</button>
+      </form>
+      <p class="login-msg" id="loginMsg" role="alert"></p>
+    </div>
+  </div>
+
+  <div class="app" id="app" hidden>
     <aside class="side">
       <div class="brand"><b>Peminjaman Fasilitas</b><span>Departemen Teknik Geodesi FT UGM</span></div>
       <nav class="nav" aria-label="Menu utama">
@@ -217,6 +245,7 @@
         <div class="action-group">
           <div class="last-updated-box">Diperbarui: <span id="lastUpdated">belum</span></div>
           <button class="btn btn-outline" onclick="loadData()" id="btnRefresh">Segarkan Data</button>
+          <button class="btn btn-outline" onclick="logout()" id="btnLogout">Keluar</button>
         </div>
       </header>
 
@@ -385,10 +414,74 @@
     const ic = name => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
+    // ---------- LOGIN ADMIN ----------
+    const SESSION_KEY = 'dtgd-admin-session';
+    let session = {};
+    try { session = JSON.parse(localStorage.getItem(SESSION_KEY)) || {}; } catch (e) {}
+
+    function showApp() {
+      $('login').hidden = true; $('app').hidden = false;
+      $('btnLogout').title = 'Masuk sebagai ' + session.email;
+    }
+
+    // Menutup sesi di peramban ini dan menghapus data peminjam dari layar.
+    function showLogin(message = '') {
+      session = {};
+      try { localStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(CACHE_KEY); } catch (e) {}
+      state.syncSeq++; state.rawText = ''; state.lastSync = 0;
+      setSynced(false);
+      applyData([]);
+      closeModal(); closeEmailModal();
+      $('app').hidden = true; $('login').hidden = false;
+      showEmailStep(message);
+    }
+
+    function showEmailStep(message = '') {
+      $('codeForm').hidden = true; $('emailForm').hidden = false;
+      $('loginMsg').innerText = message; $('loginCode').value = '';
+      $('loginEmail').focus();
+    }
+
+    async function loginStep(btn, label, task) {
+      const original = btn.innerHTML;
+      btn.innerHTML = '<span class="spinner"></span> ' + label; btn.disabled = true; $('loginMsg').innerText = '';
+      try { await task(); } catch (err) { $('loginMsg').innerText = err.message; }
+      finally { btn.innerHTML = original; btn.disabled = false; }
+    }
+
+    $('emailForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const email = $('loginEmail').value.trim().toLowerCase();
+      loginStep($('btnAskCode'), 'Mengirim...', async () => {
+        await api({ action: 'requestLoginCode', email });
+        $('emailForm').hidden = true; $('codeForm').hidden = false;
+        $('codeInfo').innerText = 'Jika ' + email + ' terdaftar sebagai admin, kode sudah dikirim ke email tersebut. Periksa juga folder Spam. Kode berlaku 10 menit.';
+        $('loginCode').focus();
+      });
+    });
+
+    $('codeForm').addEventListener('submit', e => {
+      e.preventDefault();
+      loginStep($('btnVerify'), 'Memeriksa...', async () => {
+        const json = await api({ action: 'verifyLoginCode', email: $('loginEmail').value, code: $('loginCode').value });
+        session = json.data;
+        try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (e) {}
+        showApp();
+        loadData(true);
+      });
+    });
+
+    function logout() {
+      if (state.jobs > 0) return showToast("Tunggu proses yang berjalan selesai sebelum keluar.", "info");
+      api({ action: 'logout' }).catch(() => {});
+      showLogin();
+    }
+
     // ---------- KOMUNIKASI SERVER ----------
     async function api(payload) {
-      const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(payload) });
+      const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ ...payload, token: session.token }) });
       const json = await res.json();
+      if (json.code === 'AUTH') showLogin(json.message);
       if (json.status !== 'success') throw new Error(json.message || 'Permintaan ditolak server');
       return json;
     }
@@ -413,6 +506,7 @@
     }
 
     async function loadData(silent = false) {
+      if (!session.token) return;
       if (state.jobs > 0) {
         if (!silent) showToast("Data akan disegarkan setelah proses berjalan selesai.", "info");
         return;
@@ -421,11 +515,12 @@
       const btn = $('btnRefresh');
       btn.innerHTML = `<span class="spinner"></span> Memperbarui...`; btn.disabled = true;
       try {
-        const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'getPeminjamanData' }) });
+        const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'getPeminjamanData', token: session.token }) });
         const text = await res.text();
         if (seq !== state.syncSeq || version !== state.jobVersion) return;   // hasil sudah usang
         if (text !== state.rawText) {
           const json = JSON.parse(text);
+          if (json.code === 'AUTH') return showLogin(json.message);
           if (json.status !== 'success') throw new Error(json.message);
           const known = state.lastSync ? new Set(allDataGlobal.map(d => d._key)) : null;
           applyData(json.data);
@@ -478,6 +573,8 @@
     setInterval(autoSync, 60 * 1000);
 
     window.onload = () => {
+      if (!session.token) return showLogin();
+      showApp();
       setSynced(false);
       try {
         const cached = sessionStorage.getItem(CACHE_KEY);
