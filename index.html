@@ -147,6 +147,14 @@
     .drag-item { position: absolute; cursor: move; border: 2px dashed rgba(31,87,184,0.6); padding: 4px; display: none; }
     .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(120,135,160,0.35); border-radius: 50%; border-top-color: currentColor; animation: spin 1s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .sig-recent { margin-bottom: 10px; }
+    .sig-recent p { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+    .sig-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .sig-pick { flex: 1; min-width: 0; height: 60px; display: flex; align-items: center; justify-content: center; padding: 6px; background: white; border: 1px solid var(--border-color); border-radius: 8px; font-size: 12px; color: var(--text-muted); cursor: pointer; }
+    .sig-pick:hover { border-color: var(--primary); background: var(--primary-soft); }
+    .sig-pick img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .sig-del { padding: 6px 9px; border: none; background: none; color: var(--text-muted); cursor: pointer; border-radius: 8px; }
+    .sig-del:hover { background: #fdeeee; color: var(--danger); }
 
     @media (max-width: 1380px) {
       .app { grid-template-columns: 216px minmax(0, 1fr); }
@@ -353,6 +361,7 @@
 
           <div class="tool-card" style="border: 1px solid #e2e8f0; padding:16px; border-radius:12px;">
             <h4 style="font-size:14px; margin-bottom:10px; color:#2563eb;">2. Tanda Tangan (Drive)</h4>
+            <div class="sig-recent" id="sigRecent" hidden><p>Terakhir dipakai (klik untuk menempel)</p><div id="sigList"></div></div>
             <input type="text" id="ttdUrl" placeholder="Link gambar TTD di Drive..." style="width:100%; padding:8px; margin-bottom:10px; border-radius:6px; border: 1px solid #e2e8f0;">
             <button class="btn btn-outline" style="width:100%;" onclick="loadSignature()">Tempel TTD</button>
             <input type="range" id="scaleSig" min="30" max="300" value="120" oninput="resizeSig()" style="width:100%; margin-top:10px;">
@@ -431,7 +440,7 @@
     function showLogin(message = '') {
       session = {};
       try { localStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(CACHE_KEY); } catch (e) {}
-      state.syncSeq++; state.rawText = ''; state.lastSync = 0;
+      state.syncSeq++; state.rawText = ''; state.lastSync = 0; state.signatures.clear();
       setSynced(false);
       applyData([]);
       closeModal(); closeEmailModal();
@@ -905,6 +914,7 @@
       }
       select.value = current;
 
+      renderSigs();
       if (item.suratUrl) fetchPdfForWorkspace();
       else {
         state.pdfToken++;
@@ -963,16 +973,60 @@
     
     function closeModal() { state.pdfToken++; $('pdfModal').style.display = 'none'; }
 
+    // Riwayat TTD: hanya tautannya yang disimpan, di peramban ini, terpisah untuk tiap akun admin.
+    const SIG_MAX = 5;
+    const sigKey = () => 'dtgd-ttd-terakhir:' + String(session.email || '').toLowerCase();
+    const sigId = url => (String(url).match(/\/d\/([\w-]+)/) || String(url).match(/[?&]id=([\w-]+)/) || [])[1] || String(url);
+    function recentSigs() {
+      try { const list = JSON.parse(localStorage.getItem(sigKey())); return Array.isArray(list) ? list.filter(u => typeof u === 'string') : []; }
+      catch (e) { return []; }
+    }
+    function saveSigs(list) {
+      try { localStorage.setItem(sigKey(), JSON.stringify(list.slice(0, SIG_MAX))); } catch (e) {}
+      renderSigs();
+    }
+    function getSignature(url) {
+      const id = sigId(url);
+      if (!state.signatures.has(id)) {
+        const job = api({ action: 'getSignaturePngBase64', url }).then(json => json.data);
+        job.catch(() => state.signatures.delete(id));
+        state.signatures.set(id, job);
+      }
+      return state.signatures.get(id);
+    }
+    const sigSrc = sig => `data:${sig.mimeType};base64,${sig.base64}`;
+    function renderSigs() {
+      const list = recentSigs();
+      $('sigRecent').hidden = !list.length;
+      $('sigList').replaceChildren(...list.map((url, i) => {
+        const row = document.createElement('div'), pick = document.createElement('button'), del = document.createElement('button');
+        row.className = 'sig-row'; pick.className = 'sig-pick'; del.className = 'sig-del';
+        pick.type = del.type = 'button';
+        pick.title = 'Tempel tanda tangan ini'; pick.setAttribute('aria-label', `Tempel tanda tangan terakhir ${i + 1}`);
+        pick.innerHTML = '<span class="spinner"></span>';
+        pick.onclick = () => { $('ttdUrl').value = url; loadSignature(); };
+        del.textContent = '\u2715'; del.title = 'Hapus dari riwayat'; del.setAttribute('aria-label', `Hapus tanda tangan ${i + 1} dari riwayat`);
+        del.onclick = () => saveSigs(recentSigs().filter(u => sigId(u) !== sigId(url)));
+        getSignature(url).then(sig => {
+          const img = new Image(); img.alt = ''; img.src = sigSrc(sig); pick.replaceChildren(img);
+        }).catch(() => { pick.textContent = 'Pratinjau gagal, klik untuk mencoba lagi'; });
+        row.append(pick, del);
+        return row;
+      }));
+    }
+
     async function loadSignature() {
       if(!state.pdfjsDoc) return showToast("Tarik dokumen PDF terlebih dahulu!", "error");
-      const url = document.getElementById('ttdUrl').value;
+      const url = document.getElementById('ttdUrl').value.trim();
       if(!url) return showToast("Masukkan Link TTD!", "error");
+      const token = state.pdfToken;
       try {
-        if (!state.signatures.has(url)) state.signatures.set(url, (await api({ action: 'getSignaturePngBase64', url: url })).data);
-        const sig = state.signatures.get(url);
-        $('imgSig').src = `data:${sig.mimeType};base64,${sig.base64}`;
+        const sig = await getSignature(url);
+        if (token !== state.pdfToken) return;   // workspace sudah ditutup atau berganti surat
+        $('imgSig').src = sigSrc(sig);
         const el = $('dragSig');
         el.style.display = 'block'; el.style.top = '150px'; el.style.left = '150px'; resizeSig();
+        saveSigs([url, ...recentSigs().filter(u => sigId(u) !== sigId(url))]);
       } catch (e) { showToast(e.message, "error"); }
     }
 
