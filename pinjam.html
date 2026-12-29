@@ -27,6 +27,9 @@
     .flow li::before { content: counter(f); position: absolute; left: 0; top: 0; width: 27px; height: 27px; border-radius: 50%; border: 1.5px solid #7f9ccd; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: white; }
     .flow li:not(:last-child)::after { content: ''; position: absolute; left: 13px; top: 32px; bottom: 5px; width: 1.5px; background: #4a689e; }
     .template { margin-top: 12px; padding-top: 24px; border-top: 1px solid #2f4b7d; font-size: 14px; color: #d5dff2; }
+    .admin-link { margin-top: 24px; padding-top: 24px; border-top: 1px solid #2f4b7d; font-size: 14px; color: #d5dff2; }
+    .admin-link a { display: inline-block; margin-top: 12px; border: 1.5px solid #7f9ccd; color: white; font-weight: 700; text-decoration: none; padding: 10px 18px; border-radius: 10px; }
+    .admin-link a:hover { background: rgba(255,255,255,0.09); }
     .template a { display: inline-block; margin-top: 12px; background: var(--gold); color: var(--navy); font-weight: 700; text-decoration: none; padding: 11px 18px; border-radius: 10px; }
 
     main { padding: 44px 40px 64px; }
@@ -87,7 +90,7 @@
       .intro > * { max-width: 680px; margin-left: auto; margin-right: auto; }
       .intro .dept { font-size: 13px; }
       .intro h1 { font-size: 22px; margin: 2px auto 0; }
-      .intro details, .intro .template { display: none; }
+      .intro details, .intro .template, .intro .admin-link { display: none; }
       main { padding: 20px 20px 112px; }
       .steps { margin-bottom: 24px; }
       .steps button { min-height: 44px; }
@@ -99,6 +102,7 @@
       body[data-tab="alur"] .intro { min-height: 100vh; padding-bottom: 112px; }
       body[data-tab="alur"] .intro details { display: block; margin-top: 28px; }
       body[data-tab="alur"] .intro .template { display: block; margin-top: 8px; }
+      body[data-tab="alur"] .intro .admin-link { display: block; }
 
       .tabbar { display: flex; gap: 6px; position: fixed; inset: auto 0 0 0; z-index: 500; background: var(--navy); border-top: 1px solid #2f4b7d; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
       .tabbar a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 11px 8px; border-radius: 12px; color: #cfdaf0; font-size: 14px; font-weight: 600; text-decoration: none; }
@@ -131,6 +135,7 @@
         </ol>
       </details>
       <div class="template">Belum memiliki surat permohonan?<br><a href="https://ugm.id/formatsuratpeminjamanDTGD" target="_blank" rel="noopener">Ambil template surat</a></div>
+      <div class="admin-link">Pengelola fasilitas?<br><a href="https://layanangeodesiugm.github.io/Dashboard-Peminjaman-DTGD/" target="_blank" rel="noopener">Buka dashboard admin</a></div>
     </aside>
 
     <main>
