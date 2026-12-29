@@ -180,6 +180,8 @@
       .canvas-area { flex: none; align-items: flex-start; }
     }
     @media (max-width: 480px) {
+      .nav a { position: relative; flex-direction: column; gap: 3px; padding: 7px 4px; font-size: 12px; }
+      .nav-count { position: absolute; top: 3px; left: calc(50% + 8px); font-size: 11px; padding: 0 6px; }
       .tiles { grid-template-columns: repeat(2, 1fr); gap: 10px; }
       .tile.wait, .tile.run { grid-column: auto; }
       .tile { min-height: 124px; padding: 14px; }
@@ -235,6 +237,7 @@
       <nav class="nav" aria-label="Menu utama">
         <a href="#rekap" data-page="rekap"><svg class="ic"><use href="#i-grid"/></svg>Rekapitulasi</a>
         <a href="#permohonan" data-page="permohonan"><svg class="ic"><use href="#i-list"/></svg>Permohonan <span class="nav-count" id="navCount" title="Butuh approval" hidden></span></a>
+        <a href="pinjam.html" target="_blank" rel="noopener" title="Buka formulir peminjaman di tab baru"><svg class="ic"><use href="#i-pen"/></svg>Formulir</a>
       </nav>
       <svg class="contour" viewBox="0 0 248 240" aria-hidden="true"><path d="M-10 210C40 150 70 190 120 160S210 90 260 120M-10 185C35 120 75 165 118 132S205 60 260 88M-10 158C30 95 78 138 114 106S200 32 260 58M-10 235C50 185 80 215 130 190S215 125 260 150M40 245C80 225 110 235 150 215S225 165 260 180"/></svg>
     </aside>
